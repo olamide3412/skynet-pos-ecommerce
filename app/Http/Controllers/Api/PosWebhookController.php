@@ -180,6 +180,7 @@ class PosWebhookController extends Controller
             }
             $posItemId = $data['pos_item_id'] ?? $data['item_id'] ?? $data['id'] ?? null;
             $barcode = $data['barcode_number'] ?? $data['barcode'] ?? null;
+            $itemName = trim((string) ($data['item_name'] ?? $data['name'] ?? ''));
             $availableQty = $data['available_qty'] ?? null;
             $price = $data['price'] ?? null;
             $buyingPrice = $data['buying_price'] ?? $data['buy_price'] ?? $data['cost_price'] ?? $data['purchase_price'] ?? null;
@@ -253,6 +254,12 @@ class PosWebhookController extends Controller
             }
 
             if ($product) {
+                // Update product name if sent from POS (keeps existing slug/url_key intact for SEO)
+                if ($itemName !== '' && $itemName !== 'Unnamed POS Item') {
+                    $product->name = $itemName;
+                    $product->pos_item_name_snapshot = $itemName;
+                }
+
                 // Update product stock (if product has variants, Strategy D below will reconcile total variant stock)
                 if ($availableQty !== null && is_numeric($availableQty) && empty($product->variants)) {
                     $product->stock = (int) floor($availableQty);

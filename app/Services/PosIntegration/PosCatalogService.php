@@ -317,6 +317,11 @@ class PosCatalogService
         $existing = Product::where('pos_item_id', $posItemId)->first();
         if ($existing) {
             $updates = [];
+            $syncedName = trim((string) ($syncedItem->pos_item_name ?? ''));
+            if ($syncedName !== '' && $syncedName !== 'Unnamed POS Item') {
+                $updates['name'] = $syncedName;
+                $updates['pos_item_name_snapshot'] = $syncedName;
+            }
             if (isset($customFields['status']) || isset($customFields['is_active'])) {
                 $updates['status'] = $status;
             }
@@ -635,6 +640,11 @@ class PosCatalogService
             'pos_sync_status' => $syncedItem->is_active ? 'synced' : 'inactive_pos_item',
             'last_pos_sync_at' => now(),
         ];
+
+        $syncedName = trim((string) ($syncedItem->pos_item_name ?? ''));
+        if ($syncedName !== '' && $syncedName !== 'Unnamed POS Item') {
+            $updateData['name'] = $syncedName;
+        }
 
         if (empty($product->variants)) {
             $updateData['stock'] = (int) floor($syncedItem->effective_availability);
