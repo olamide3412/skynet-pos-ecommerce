@@ -233,11 +233,6 @@ const handleLogin = () => {
           </button>
         </div>
 
-        <!-- Register Link -->
-        <p class=" text-center text-sm text-gray-600 dark:text-gray-200 mt-4">
-          Don't have an account?
-          <a href="/register" class=" hidden font-medium text-primary dark:text-secondary-300 hover:text-primary-dark">Sign up</a>
-        </p>
       </div>
     </div>
 

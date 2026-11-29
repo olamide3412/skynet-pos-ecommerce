@@ -20,7 +20,7 @@
 
         <meta name="description" content="{{ $meta['description'] ?? $metaDescription }}">
         <meta name="keywords" content="{{ $meta['keywords'] ?? $metaKeywords }}">
-        <link rel="canonical" href="{{ $meta['url'] ?? url()->current() }}">
+        <link rel="canonical" href="{{ $meta['canonical'] ?? url()->current() }}">
         @if (config('app.debug', false))
             <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
         @else

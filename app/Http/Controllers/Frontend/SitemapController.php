@@ -47,8 +47,12 @@ class SitemapController extends Controller
             ],
         ];
 
-        // Active Categories
+        // Active Categories that have at least one published product (directly or via subcategories)
         $categories = Category::query()
+            ->where(function ($q) {
+                $q->whereHas('products', fn ($p) => $p->where('status', true))
+                  ->orWhereHas('children.products', fn ($p) => $p->where('status', true));
+            })
             ->latest('updated_at')
             ->get()
             ->map(function ($cat) use ($today) {
@@ -60,8 +64,9 @@ class SitemapController extends Controller
                 ];
             });
 
-        // Active Brands
+        // Active Brands that have at least one published product
         $brands = Brand::active()
+            ->whereHas('products', fn ($p) => $p->where('status', true))
             ->latest('updated_at')
             ->get(['slug', 'updated_at'])
             ->map(function ($brand) use ($today) {
@@ -73,8 +78,9 @@ class SitemapController extends Controller
                 ];
             });
 
-        // Active Published Products only
+        // Active Published & Individually Visible Products only
         $products = Product::where('status', true)
+            ->where('visible_individually', true)
             ->whereNotNull('url_key')
             ->latest('updated_at')
             ->get(['url_key', 'updated_at'])

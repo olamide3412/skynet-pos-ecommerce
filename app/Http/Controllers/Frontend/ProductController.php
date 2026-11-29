@@ -222,6 +222,36 @@ class ProductController extends Controller
         $paginator = $query->paginate(16)->withQueryString();
         $expandedPaginator = $this->expander->expandPaginator($paginator, $request->input('search'));
 
+        // Build clean SEO & canonical metadata for shop / category / brand listings
+        $companyName = StoreSetting::get('company_name', config('app.name'));
+        $shopMeta = [
+            'title'     => "Shop All Products — {$companyName}",
+            'canonical' => route('shop.index'),
+            'url'       => route('shop.index'),
+            'type'      => 'website',
+        ];
+
+        if ($currentBrand) {
+            $brandUrl = route('shop.brand', $currentBrand->slug);
+            $shopMeta['title'] = "{$currentBrand->name} Products — {$companyName}";
+            $shopMeta['canonical'] = $brandUrl;
+            $shopMeta['url'] = $brandUrl;
+            if (!empty($currentBrand->meta_description) || !empty($currentBrand->description)) {
+                $shopMeta['description'] = Str::limit(strip_tags((string) ($currentBrand->meta_description ?: $currentBrand->description)), 160);
+            }
+        } elseif ($catSlug = $request->input('category')) {
+            $activeCat = Category::where('slug', $catSlug)->first(['name', 'slug', 'description']);
+            if ($activeCat) {
+                $catUrl = route('shop.index', ['category' => $activeCat->slug]);
+                $shopMeta['title'] = "{$activeCat->name} — {$companyName}";
+                $shopMeta['canonical'] = $catUrl;
+                $shopMeta['url'] = $catUrl;
+                if (!empty($activeCat->description)) {
+                    $shopMeta['description'] = Str::limit(strip_tags((string) $activeCat->description), 160);
+                }
+            }
+        }
+
         return Inertia::render('Frontend/Products/Index', [
             'products'      => $expandedPaginator,
             'categories'    => $categories,
@@ -229,7 +259,7 @@ class ProductController extends Controller
             'current_brand' => $currentBrand,
             'filters'       => $filters,
             'wishlist_ids'  => $wishlistIds,
-        ]);
+        ])->withViewData(['meta' => $shopMeta]);
     }
 
     public function brand(Request $request, string $slug)
@@ -347,6 +377,7 @@ class ProductController extends Controller
             'image_height' => $imageHeight,
             'image_type'   => $imageType,
             'type'         => 'product',
+            'canonical'    => route('shop.show', $product->url_key),
             'url'          => $request->fullUrl(),
             'price'        => $displayPrice > 0 ? number_format($displayPrice, 2, '.', '') : null,
             'currency'     => 'NGN',
