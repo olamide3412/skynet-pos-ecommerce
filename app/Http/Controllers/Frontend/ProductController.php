@@ -163,11 +163,11 @@ class ProductController extends Controller
             ->filter(fn ($b) => $b->products_count > 0 || ($currentBrand && $b->id === $currentBrand->id))
             ->values();
 
-        // SQL-level UNION ALL pagination when unit splitting is enabled (exact 16 cards/page, scales to 10,000+ products);
+        // SQL-level UNION ALL pagination when unit splitting is enabled (exact 24 cards/page — divisible by 2, 3, and 4 columns);
         // falls back cleanly to standard single-table Eloquent pagination when splitting is disabled in Admin Settings.
         $expandedPaginator = $this->expander->paginateQuery(
             filteredQuery: $query,
-            perPage: 16,
+            perPage: 24,
             searchTerm: $request->input('search'),
             sort: (string) $sort,
             collection: $collection ? (string) $collection : null,

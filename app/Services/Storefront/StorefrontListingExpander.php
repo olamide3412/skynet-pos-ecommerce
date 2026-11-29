@@ -63,7 +63,7 @@ class StorefrontListingExpander
      */
     public function paginateQuery(
         EloquentBuilder $filteredQuery,
-        int $perPage = 16,
+        int $perPage = 24,
         ?string $searchTerm = null,
         string $sort = 'default',
         ?string $collection = null,
