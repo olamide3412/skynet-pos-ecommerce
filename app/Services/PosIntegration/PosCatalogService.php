@@ -569,9 +569,9 @@ class PosCatalogService
                 'unit_name' => $syncedItem->base_unit_name,
                 'quantity_in_base_units' => 1.0,
                 'synced_standard_price' => $syncedItem->standard_price,
-                'online_label' => $baseExisting?->online_label ?? $syncedItem->base_unit_name,
+                'online_label' => $syncedItem->base_unit_name,
                 'image' => $baseExisting?->image,
-                'is_enabled_online' => true,
+                'is_enabled_online' => $baseExisting ? $baseExisting->is_enabled_online : true,
                 'show_in_listing' => $baseExisting ? $baseExisting->show_in_listing : true,
                 'sort_order' => 0,
                 'last_pos_sync_at' => now(),
@@ -595,7 +595,7 @@ class PosCatalogService
                     'unit_name' => $unit->unit_name,
                     'quantity_in_base_units' => $unit->quantity_in_base_units,
                     'synced_standard_price' => $unit->standard_price,
-                    'online_label' => $exist?->online_label ?? $unit->unit_name,
+                    'online_label' => $unit->unit_name,
                     'image' => $exist?->image,
                     'is_enabled_online' => $exist ? $exist->is_enabled_online : true,
                     'show_in_listing' => $exist ? $exist->show_in_listing : true,
@@ -610,7 +610,10 @@ class PosCatalogService
             ->where('unit_kind', 'additional');
 
         if (!empty($activePosUnitIds)) {
-            $staleUnitsQuery->whereNotIn('pos_item_unit_id', $activePosUnitIds);
+            $staleUnitsQuery->where(function ($q) use ($activePosUnitIds) {
+                $q->whereNotIn('pos_item_unit_id', $activePosUnitIds)
+                  ->orWhereNull('pos_item_unit_id');
+            });
         }
 
         $staleUnits = $staleUnitsQuery->get();

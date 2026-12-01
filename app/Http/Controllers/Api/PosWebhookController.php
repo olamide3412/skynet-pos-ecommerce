@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\PosConnection;
 use App\Models\PosSyncLog;
 use App\Models\Product;
+use App\Models\ProductPosUnit;
 use App\Models\ProductVariantMapping;
 use App\Models\StoreSetting;
 use App\Models\SyncedPosItem;
+use App\Models\SyncedPosItemUnit;
 use App\Services\ActivityLogger;
 use App\Services\Brands\PosBrandResolver;
+use App\Services\PosIntegration\PosCatalogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -181,8 +184,10 @@ class PosWebhookController extends Controller
             $posItemId = $data['pos_item_id'] ?? $data['item_id'] ?? $data['id'] ?? null;
             $barcode = $data['barcode_number'] ?? $data['barcode'] ?? null;
             $itemName = trim((string) ($data['item_name'] ?? $data['name'] ?? ''));
+            $baseUnitName = trim((string) ($data['base_unit_name'] ?? $data['unit_name'] ?? ''));
+            $incomingUnits = isset($data['units']) && is_array($data['units']) ? $data['units'] : null;
             $availableQty = $data['available_qty'] ?? null;
-            $price = $data['price'] ?? null;
+            $price = $data['price'] ?? $data['standard_price'] ?? $data['selling_price'] ?? null;
             $buyingPrice = $data['buying_price'] ?? $data['buy_price'] ?? $data['cost_price'] ?? $data['purchase_price'] ?? null;
             $hasBrandField = array_key_exists('pos_brand_id', $data)
                 || array_key_exists('brand_id', $data)
@@ -200,6 +205,7 @@ class PosWebhookController extends Controller
             }
 
             // Always update local cached synced_pos_items table if present
+            $syncedItemRecord = null;
             if ($posItemId) {
                 $syncedUpdates = ['last_synced_at' => now()];
                 if ($availableQty !== null && is_numeric($availableQty)) {
@@ -214,6 +220,9 @@ class PosWebhookController extends Controller
                 if (!empty($data['item_name']) || !empty($data['name'])) {
                     $syncedUpdates['pos_item_name'] = $data['item_name'] ?? $data['name'];
                 }
+                if ($baseUnitName !== '') {
+                    $syncedUpdates['base_unit_name'] = $baseUnitName;
+                }
                 if (array_key_exists('pos_category_id', $data) || array_key_exists('category_id', $data)) {
                     $syncedUpdates['pos_category_id'] = $data['pos_category_id'] ?? $data['category_id'];
                 }
@@ -225,6 +234,34 @@ class PosWebhookController extends Controller
                     $syncedUpdates['pos_brand_name'] = $posBrandName;
                 }
                 SyncedPosItem::where('pos_item_id', $posItemId)->update($syncedUpdates);
+
+                $syncedItemRecord = SyncedPosItem::where('pos_item_id', $posItemId)->first();
+                if ($syncedItemRecord && $incomingUnits !== null) {
+                    $syncedItemRecord->units()->delete();
+
+                    SyncedPosItemUnit::create([
+                        'synced_pos_item_id' => $syncedItemRecord->id,
+                        'pos_item_unit_id' => null,
+                        'unit_kind' => 'base',
+                        'unit_name' => $syncedItemRecord->base_unit_name ?: 'Piece',
+                        'quantity_in_base_units' => 1.0,
+                        'standard_price' => $syncedItemRecord->standard_price,
+                    ]);
+
+                    foreach ($incomingUnits as $unit) {
+                        if (!is_array($unit)) {
+                            continue;
+                        }
+                        SyncedPosItemUnit::create([
+                            'synced_pos_item_id' => $syncedItemRecord->id,
+                            'pos_item_unit_id' => $unit['id'] ?? $unit['pos_item_unit_id'] ?? null,
+                            'unit_kind' => 'additional',
+                            'unit_name' => $unit['unit_name'] ?? $unit['name'] ?? 'Unit',
+                            'quantity_in_base_units' => floatval($unit['quantity_in_base_units'] ?? 1.0),
+                            'standard_price' => floatval($unit['standard_price'] ?? $unit['selling_price'] ?? $unit['price'] ?? 0),
+                        ]);
+                    }
+                }
             }
 
             $resolvedWebhookBrandId = null;
@@ -260,6 +297,10 @@ class PosWebhookController extends Controller
                     $product->pos_item_name_snapshot = $itemName;
                 }
 
+                if ($baseUnitName !== '') {
+                    $product->pos_base_unit_name = $baseUnitName;
+                }
+
                 // Update product stock (if product has variants, Strategy D below will reconcile total variant stock)
                 if ($availableQty !== null && is_numeric($availableQty) && empty($product->variants)) {
                     $product->stock = (int) floor($availableQty);
@@ -282,6 +323,23 @@ class PosWebhookController extends Controller
 
                 $product->last_pos_sync_at = now();
                 $product->save();
+
+                // Sync selling units immediately from POS webhook
+                if ($syncedItemRecord && $incomingUnits !== null) {
+                    app(PosCatalogService::class)->syncProductUnits($product, $syncedItemRecord);
+                } elseif (($price !== null && is_numeric($price)) || $baseUnitName !== '') {
+                    $baseUnitUpdates = ['last_pos_sync_at' => now()];
+                    if ($price !== null && is_numeric($price)) {
+                        $baseUnitUpdates['synced_standard_price'] = (float) $price;
+                    }
+                    if ($baseUnitName !== '') {
+                        $baseUnitUpdates['unit_name'] = $baseUnitName;
+                        $baseUnitUpdates['online_label'] = $baseUnitName;
+                    }
+                    ProductPosUnit::where('product_id', $product->id)
+                        ->where('unit_kind', 'base')
+                        ->update($baseUnitUpdates);
+                }
 
                 if ($event === 'item.updated') {
                     ActivityLogger::webhook(

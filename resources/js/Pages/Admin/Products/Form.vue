@@ -341,14 +341,18 @@ const initRelatedSearch = async () => {
     finally { relatedLoading.value = false; }
 };
 
-// Load the full objects for pre-selected IDs (edit mode)
+// Load the full objects for pre-selected IDs (edit mode) and prune any deleted product IDs
 const loadSelectedRelated = async (ids) => {
     if (!ids?.length) { selectedRelatedProducts.value = []; return; }
     try {
         const res = await fetch(`/admin/products/related-by-ids?ids=${ids.join(',')}`, {
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
         });
-        selectedRelatedProducts.value = await res.json();
+        const found = await res.json();
+        selectedRelatedProducts.value = Array.isArray(found) ? found : [];
+        // Keep form.related_products strictly aligned with products that still exist
+        const validIds = new Set(selectedRelatedProducts.value.map(p => Number(p.id)));
+        form.related_products = form.related_products.filter(id => validIds.has(Number(id)));
     } catch { selectedRelatedProducts.value = []; }
 };
 
@@ -1881,10 +1885,11 @@ const suggestAiRelatedProducts = async () => {
                     </div>
 
                     <!-- Product Variants -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700 overflow-hidden">
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700 overflow-visible">
                         <div
                             @click="sections.variants = !sections.variants"
                             class="px-6 py-4 flex items-center justify-between flex-wrap gap-2 cursor-pointer hover:bg-gray-50/70 dark:hover:bg-gray-700/40 transition select-none"
+                            :class="sections.variants ? 'rounded-t-xl' : 'rounded-xl'"
                         >
                             <div class="flex items-center gap-2.5">
                                 <span class="w-6 h-6 bg-primary-soft text-primary rounded flex items-center justify-center text-sm">🎛️</span>
@@ -2210,8 +2215,15 @@ const suggestAiRelatedProducts = async () => {
                                 </span>
                             </div>
                             <div class="flex items-center gap-2">
+                                <span
+                                    v-if="form.inventory_source === 'pos'"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                                    title="Create, edit, or delete selling units in Skynet POS"
+                                >
+                                    🔒 Managed in POS
+                                </span>
                                 <button
-                                    v-if="sections.sellingUnits"
+                                    v-if="sections.sellingUnits && form.inventory_source === 'ecommerce'"
                                     type="button"
                                     @click.stop="addEcommerceSellingUnit"
                                     class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs cursor-pointer"
@@ -2234,23 +2246,33 @@ const suggestAiRelatedProducts = async () => {
                         </div>
                         <div v-show="sections.sellingUnits" class="px-6 pb-6 pt-3 border-t border-indigo-100/70 dark:border-indigo-900/40">
                         <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                            Sell in custom packaging sizes (e.g. Single, Half Roll, 1 Roll, Pack, Carton) sharing the same warehouse inventory pool.
+                            <template v-if="form.inventory_source === 'pos'">
+                                Selling units, labels, packing sizes, and prices are synced automatically from <strong>Skynet POS</strong>. Here you can map unit photos and control online visibility.
+                            </template>
+                            <template v-else>
+                                Sell in custom packaging sizes (e.g. Single, Half Roll, 1 Roll, Pack, Carton) sharing the same warehouse inventory pool.
+                            </template>
                         </p>
 
                         <!-- Empty state -->
                         <div v-if="!form.pos_units || form.pos_units.length === 0" class="text-center py-6 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl mt-3">
                             <span class="text-2xl block mb-1">📦</span>
                             <p class="text-xs font-bold text-gray-700 dark:text-gray-300">Selling Units Not Configured</p>
-                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 max-w-sm mx-auto mb-3">
-                                Offer bulk or packaging options (e.g. Single Unit, Half Roll, 1 Roll, Pack, Carton) that automatically deduct from this product's unified stock pool.
+                            <p v-if="form.inventory_source === 'pos'" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 max-w-sm mx-auto">
+                                Add packaging/selling units for this item in <strong>Skynet POS</strong> and they will sync here automatically.
                             </p>
-                            <button
-                                type="button"
-                                @click="enableEcommerceSellingUnits"
-                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 transition cursor-pointer"
-                            >
-                                + Enable Selling Units & Packaging
-                            </button>
+                            <template v-else>
+                                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 max-w-sm mx-auto mb-3">
+                                    Offer bulk or packaging options (e.g. Single Unit, Half Roll, 1 Roll, Pack, Carton) that automatically deduct from this product's unified stock pool.
+                                </p>
+                                <button
+                                    type="button"
+                                    @click="enableEcommerceSellingUnits"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 transition cursor-pointer"
+                                >
+                                    + Enable Selling Units & Packaging
+                                </button>
+                            </template>
                         </div>
 
                         <!-- Units list -->
@@ -2267,8 +2289,11 @@ const suggestAiRelatedProducts = async () => {
                                             <input
                                                 v-model="u.unit_name"
                                                 type="text"
+                                                :readonly="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id)"
+                                                :title="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'Synced from POS — update unit name in POS' : ''"
                                                 :placeholder="u.unit_kind === 'base' ? 'Base Unit Name (e.g. Single, Sachet, Tin)' : 'Unit Name (e.g. Half Roll, 1 Roll, Pack)'"
                                                 class="h-8 px-2.5 text-xs font-bold rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-primary flex-1"
+                                                :class="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed' : ''"
                                             />
                                             <span v-if="u.unit_kind === 'base' || Math.round(Number(u.quantity_in_base_units)) === 1" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 shrink-0">
                                                 Base Unit (1x)
@@ -2307,7 +2332,7 @@ const suggestAiRelatedProducts = async () => {
                                 <!-- Fields Grid: fits 100% inside the card width -->
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-gray-200/60 dark:border-gray-700/60 items-end">
                                     <!-- Multiplier (Base Qty) -->
-                                    <div class="lg:col-span-2 sm:col-span-1">
+                                    <div class="lg:col-span-3 sm:col-span-1">
                                         <label class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
                                             Qty of Base Units
                                         </label>
@@ -2317,10 +2342,13 @@ const suggestAiRelatedProducts = async () => {
                                             type="number"
                                             min="1"
                                             step="1"
+                                            :readonly="form.inventory_source === 'pos' && !!u.pos_item_unit_id"
+                                            :title="form.inventory_source === 'pos' && !!u.pos_item_unit_id ? 'Synced from POS — update packing size in POS' : ''"
                                             placeholder="e.g. 5, 10, 12"
                                             class="w-full h-9 px-3 text-xs rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white no-spinner [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            :class="form.inventory_source === 'pos' && !!u.pos_item_unit_id ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed' : ''"
                                         />
-                                        <div v-else class="h-9 px-3 text-xs rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center font-mono font-bold">
+                                        <div v-else class="h-9 px-3 text-xs rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center font-mono font-bold whitespace-nowrap">
                                             1 (Fixed Base)
                                         </div>
                                     </div>
@@ -2329,14 +2357,18 @@ const suggestAiRelatedProducts = async () => {
                                     <div class="lg:col-span-3 sm:col-span-1">
                                         <label class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
                                             Selling Price (₦)
+                                            <span v-if="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id)" class="text-[10px] text-indigo-500 font-normal ml-1">(POS)</span>
                                         </label>
                                         <input
                                             v-model="u.synced_standard_price"
                                             type="number"
                                             step="0.01"
                                             min="0"
+                                            :readonly="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id)"
+                                            :title="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'Synced from POS — update selling price in POS' : ''"
                                             :placeholder="u.price ? '₦ ' + u.price : '₦ Price'"
                                             class="w-full h-9 px-3 text-xs font-bold rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                            :class="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed' : ''"
                                         />
                                     </div>
 
@@ -2344,17 +2376,21 @@ const suggestAiRelatedProducts = async () => {
                                     <div class="lg:col-span-3 sm:col-span-1">
                                         <label class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
                                             Online Display Label
+                                            <span v-if="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id)" class="text-[10px] text-indigo-500 font-normal ml-1">(POS)</span>
                                         </label>
                                         <input
                                             v-model="u.online_label"
                                             type="text"
+                                            :readonly="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id)"
+                                            :title="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'Synced from POS — update unit label in POS' : ''"
                                             :placeholder="u.unit_name || 'Display label'"
                                             class="w-full h-9 px-3 text-xs rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 focus:ring-primary shadow-xs"
+                                            :class="form.inventory_source === 'pos' && (u.unit_kind === 'base' || !!u.pos_item_unit_id) ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed' : ''"
                                         />
                                     </div>
 
                                     <!-- Assigned Photo -->
-                                    <div class="lg:col-span-4 sm:col-span-1">
+                                    <div class="lg:col-span-3 sm:col-span-1">
                                         <label class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
                                             Assigned Photo
                                         </label>
@@ -2532,10 +2568,11 @@ const suggestAiRelatedProducts = async () => {
                     </div>
 
                     <!-- Related Products Picker -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700 overflow-hidden">
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700 overflow-visible">
                         <div
                             @click="sections.related = !sections.related"
                             class="px-6 py-4 flex items-center justify-between flex-wrap gap-2 cursor-pointer hover:bg-gray-50/70 dark:hover:bg-gray-700/40 transition select-none"
+                            :class="sections.related ? 'rounded-t-xl' : 'rounded-xl'"
                         >
                             <div class="flex items-center gap-2.5 flex-wrap">
                                 <span class="w-6 h-6 bg-primary-soft text-primary rounded flex items-center justify-center text-sm">🔗</span>

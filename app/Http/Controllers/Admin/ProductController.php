@@ -483,12 +483,52 @@ class ProductController extends Controller
         return $validated;
     }
 
+    /**
+     * Decode related_products (FormData JSON string) and strip any deleted or self-referencing IDs
+     * so saving a product never fails when a previously linked related product has been deleted.
+     */
+    private function sanitizeRelatedProductsInput(Request $request, ?int $excludeProductId = null): void
+    {
+        if (!$request->has('related_products')) {
+            return;
+        }
+
+        $raw = $request->input('related_products');
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true) ?: [];
+        }
+
+        if (!is_array($raw)) {
+            $request->merge(['related_products' => []]);
+            return;
+        }
+
+        $candidateIds = array_values(array_unique(array_filter(
+            array_map('intval', $raw),
+            fn (int $id) => $id > 0 && ($excludeProductId === null || $id !== $excludeProductId)
+        )));
+
+        if (empty($candidateIds)) {
+            $request->merge(['related_products' => []]);
+            return;
+        }
+
+        $existingLookup = array_flip(
+            Product::whereIn('id', $candidateIds)->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+
+        // Preserve original order while removing any deleted product IDs
+        $validIds = array_values(array_filter(
+            $candidateIds,
+            fn (int $id) => isset($existingLookup[$id])
+        ));
+
+        $request->merge(['related_products' => $validIds]);
+    }
+
     public function store(Request $request)
     {
-        // Decode related_products JSON string before validation (FormData sends strings)
-        if ($request->has('related_products') && is_string($request->related_products)) {
-            $request->merge(['related_products' => json_decode($request->related_products, true) ?: []]);
-        }
+        $this->sanitizeRelatedProductsInput($request);
 
         $validated = $request->validate($this->rules());
         $validated = $this->processRequest($request, $validated, null);
@@ -542,10 +582,7 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
-        // Decode related_products JSON string before validation (FormData sends strings)
-        if ($request->has('related_products') && is_string($request->related_products)) {
-            $request->merge(['related_products' => json_decode($request->related_products, true) ?: []]);
-        }
+        $this->sanitizeRelatedProductsInput($request, (int) $product->id);
 
         // Clear stale pos_item_id before validation when switching to Ecommerce Only
         if ($request->input('inventory_source') === 'ecommerce') {
@@ -869,29 +906,30 @@ class ProductController extends Controller
             $unitKind = $unit['unit_kind'] ?? ($existing?->unit_kind ?? ($multiplier == 1.0 && $index === 0 ? 'base' : 'additional'));
 
             if ($existing) {
+                $isPosManagedUnit = $product->inventory_source === 'pos'
+                    && (!empty($existing->pos_item_unit_id) || $existing->unit_kind === 'base');
+
                 $updatePayload = [
-                    'online_label'      => $onlineLabel,
                     'image'             => $image,
                     'is_enabled_online' => $isEnabled,
                     'show_in_listing'   => $showInListing,
                     'sort_order'        => $index,
                 ];
 
-                // Allow updating unit_name, multiplier, and price directly for ecommerce items or custom units
-                if ($product->inventory_source === 'ecommerce' || empty($existing->pos_item_unit_id)) {
+                // POS-managed units keep unit_name, online_label, packing size, and price strictly synced from POS.
+                // Ecommerce-only products or custom units can be freely edited in the admin form.
+                if (!$isPosManagedUnit) {
+                    $updatePayload['online_label']           = $onlineLabel;
                     $updatePayload['unit_name']              = $unitName;
                     $updatePayload['quantity_in_base_units'] = $multiplier;
                     $updatePayload['synced_standard_price']  = $price;
                     $updatePayload['unit_kind']              = $unitKind;
-                } elseif ($price > 0) {
-                    // For POS-synced units, allow online price override if entered
-                    $updatePayload['synced_standard_price']  = $price;
                 }
 
                 $existing->update($updatePayload);
                 $retainedUnitIds[] = $existing->id;
-            } else {
-                // New unit created in admin form (ecommerce or custom)
+            } elseif ($product->inventory_source !== 'pos') {
+                // New unit created in admin form (ecommerce-only products; POS product units are synced from POS)
                 $newRecord = ProductPosUnit::create([
                     'product_id'             => $product->id,
                     'pos_item_unit_id'       => null,
