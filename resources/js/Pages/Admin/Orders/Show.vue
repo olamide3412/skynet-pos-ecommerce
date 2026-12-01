@@ -296,21 +296,21 @@ const formatEventTitle = (event, item) => {
 <template>
     <Head :title="'Order #' + order.id" />
     <AdminLayout>
-        <div class="container mx-auto px-4 py-8 text-black dark:text-white max-w-5xl">
-            <div class="flex items-center justify-between mb-8">
-                <div>
-                    <h1 class="text-3xl font-bold flex items-center gap-3">
-                        <Link :href="route('admin.orders.index')" class="text-gray-400 hover:text-primary transition">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+        <div class="container mx-auto px-3 sm:px-4 py-4 sm:py-8 text-black dark:text-white max-w-5xl">
+            <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5 sm:mb-8">
+                <div class="min-w-0">
+                    <h1 class="text-2xl sm:text-3xl font-bold flex items-center gap-2.5 sm:gap-3">
+                        <Link :href="route('admin.orders.index')" class="text-gray-400 hover:text-primary transition shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 sm:h-8 sm:w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
                         </Link>
-                        Order #{{ order.id }}
+                        <span>Order #{{ order.id }}</span>
                     </h1>
                     <!-- Tracking Number & Applied Coupon -->
-                    <div class="flex flex-wrap items-center gap-3 mt-2 ml-11">
-                        <span v-if="order.tracking_number" class="font-mono text-sm bg-primary-soft text-primary px-3 py-1 rounded-lg border border-primary-soft tracking-widest font-bold">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3 mt-2 sm:ml-11">
+                        <span v-if="order.tracking_number" class="font-mono text-xs sm:text-sm bg-primary-soft text-primary px-2.5 sm:px-3 py-1 rounded-lg border border-primary-soft tracking-wider sm:tracking-widest font-bold break-all">
                             {{ order.tracking_number }}
                         </span>
-                        <button v-if="order.tracking_number" @click="copyLink" class="text-xs text-gray-500 hover:text-primary transition font-medium flex items-center gap-1">
+                        <button v-if="order.tracking_number" @click="copyLink" class="text-xs text-gray-500 hover:text-primary transition font-medium flex items-center gap-1 cursor-pointer">
                             <svg v-if="!copied" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
                             <svg v-else class="w-3.5 h-3.5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             {{ copied ? 'Copied!' : 'Copy tracking link' }}
@@ -322,20 +322,20 @@ const formatEventTitle = (event, item) => {
                         </span>
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-3">
-                    <Link :href="route('admin.orders.invoice', order.id)" class="flex items-center gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-semibold px-4 py-2 rounded-lg transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                    <Link :href="route('admin.orders.invoice', order.id)" class="flex items-center gap-1.5 sm:gap-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-semibold px-3 sm:px-4 py-2 rounded-lg transition text-xs sm:text-sm">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         Print Invoice
                     </Link>
-                    <span class="px-3.5 py-2 rounded-lg font-bold text-xs uppercase tracking-wider shadow-sm border"
+                    <span class="px-3 py-2 rounded-lg font-bold text-xs uppercase tracking-wider shadow-sm border"
                           :class="{
                             'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800': order.payment_status === 'paid',
                             'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800': order.payment_status === 'pending',
                             'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800': order.payment_status === 'failed'
                           }">
-                        {{ order.payment_status === 'paid' ? '✓ Payment: Paid' : (order.payment_status === 'failed' ? '✕ Payment: Failed' : '⏳ Payment: Pending') }}
+                        {{ order.payment_status === 'paid' ? '✓ Paid' : (order.payment_status === 'failed' ? '✕ Failed' : '⏳ Pending') }}
                     </span>
-                    <span class="px-4 py-2 rounded-lg font-bold uppercase tracking-wider shadow-sm"
+                    <span class="px-3 sm:px-4 py-2 rounded-lg font-bold text-xs sm:text-sm uppercase tracking-wider shadow-sm"
                           :class="{
                             'bg-yellow-100 text-yellow-800 border border-yellow-200': order.status === 'pending',
                             'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800': order.status === 'processing' || order.status === 'paid',
@@ -348,27 +348,27 @@ const formatEventTitle = (event, item) => {
                 </div>
             </div>
             
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div class="lg:col-span-2 space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8">
+                <div class="lg:col-span-2 space-y-5 sm:space-y-8 min-w-0">
                     <!-- Order Items -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                            <h2 class="text-xl font-bold">Order Items</h2>
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                            <h2 class="text-base sm:text-xl font-bold">Order Items</h2>
                         </div>
-                        <div class="p-6">
-                            <div v-for="item in order.items" :key="item.id" class="flex justify-between items-center py-4 border-b dark:border-gray-700 last:border-0">
-                                <div class="flex items-center gap-4">
-                                    <div class="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded overflow-hidden flex-shrink-0">
+                        <div class="p-4 sm:p-6">
+                            <div v-for="item in order.items" :key="item.id" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 py-4 border-b dark:border-gray-700 last:border-0">
+                                <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                                    <div class="w-14 h-14 sm:w-16 sm:h-16 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden flex-shrink-0">
                                         <img v-if="item.product && item.product.image" :src="'/storage/' + item.product.image" class="w-full h-full object-cover text-xs" :alt="item.product.name" />
-                                        <span v-else class="flex h-full w-full items-center justify-center text-gray-400">No Img</span>
+                                        <span v-else class="flex h-full w-full items-center justify-center text-gray-400 text-[11px]">No Img</span>
                                     </div>
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <h4 class="font-bold">{{ item.product ? item.product.name : 'Unknown Product' }}</h4>
-                                            <span v-if="item.inventory_source === 'pos'" class="px-2 py-0.5 text-xs font-semibold rounded theme-primary-badge">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                            <h4 class="font-bold text-sm sm:text-base break-words">{{ item.product ? item.product.name : 'Unknown Product' }}</h4>
+                                            <span v-if="item.inventory_source === 'pos'" class="px-2 py-0.5 text-[10px] sm:text-xs font-semibold rounded theme-primary-badge shrink-0">
                                                 POS Linked
                                             </span>
-                                            <span v-else class="px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                            <span v-else class="px-2 py-0.5 text-[10px] sm:text-xs font-medium rounded bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 shrink-0">
                                                 Local Stock
                                             </span>
                                         </div>
@@ -381,13 +381,13 @@ const formatEventTitle = (event, item) => {
                                         </div>
                                     </div>
                                 </div>
-                                <div class="text-right">
-                                    <div class="font-bold text-primary">₦{{ parseFloat(item.price).toLocaleString() }} <span class="text-gray-400 text-sm font-normal">x {{ item.quantity }}</span></div>
-                                    <div class="text-sm font-semibold mt-1">Sum: ₦{{ (item.price * item.quantity).toLocaleString() }}</div>
+                                <div class="flex sm:block items-center justify-between pt-2 sm:pt-0 border-t sm:border-0 border-gray-100 dark:border-gray-700/60 sm:text-right shrink-0">
+                                    <div class="font-bold text-sm sm:text-base text-primary">₦{{ parseFloat(item.price).toLocaleString() }} <span class="text-gray-400 text-xs sm:text-sm font-normal">x {{ item.quantity }}</span></div>
+                                    <div class="text-xs sm:text-sm font-semibold sm:mt-1">Sum: ₦{{ (item.price * item.quantity).toLocaleString() }}</div>
                                 </div>
                             </div>
                         </div>
-                        <div class="bg-gray-50 dark:bg-gray-900 p-6 border-t dark:border-gray-700 space-y-2.5">
+                        <div class="bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 border-t dark:border-gray-700 space-y-2.5">
                             <div class="flex justify-between items-center text-sm text-gray-600 dark:text-gray-400">
                                 <span>Items Subtotal</span>
                                 <span class="font-semibold text-gray-900 dark:text-white">
@@ -433,19 +433,19 @@ const formatEventTitle = (event, item) => {
 
                     <!-- Payment & POD Lifecycle -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <span class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-base">
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-base shrink-0">
                                     💳
                                 </span>
-                                <div>
-                                    <h2 class="text-xl font-bold">Payment & POD Lifecycle</h2>
+                                <div class="min-w-0">
+                                    <h2 class="text-base sm:text-xl font-bold">Payment &amp; POD Lifecycle</h2>
                                     <p class="text-xs text-gray-500">Payment settlement details, doorstep collection, and store remittance flow.</p>
                                 </div>
                             </div>
                             <span
                                 v-if="order.payment_method === 'pod'"
-                                class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
+                                class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shrink-0"
                                 :class="{
                                     'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800': order.pod_status === 'awaiting_collection',
                                     'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800': order.pod_status === 'cash_collected',
@@ -456,7 +456,7 @@ const formatEventTitle = (event, item) => {
                                 {{ order.pod_status ? order.pod_status.replace(/_/g, ' ') : 'Pending Dispatch' }}
                             </span>
                         </div>
-                        <div class="p-6 space-y-4">
+                        <div class="p-4 sm:p-6 space-y-4">
                             <!-- Row 1: Payment Method & Payment Reference -->
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="p-4 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-100 dark:border-gray-700/60">
@@ -512,17 +512,17 @@ const formatEventTitle = (event, item) => {
                                     <p class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1.5">
                                         <span>🛵</span> Assigned Courier / Dispatch Rider
                                     </p>
-                                    <div v-if="order.assigned_staff" class="font-semibold text-sm text-gray-900 dark:text-white flex items-center justify-between">
-                                        <div class="flex items-center gap-2">
-                                            <span class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                    <div v-if="order.assigned_staff" class="font-semibold text-sm text-gray-900 dark:text-white flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
                                                 👤
                                             </span>
-                                            <div>
-                                                <span>{{ order.assigned_staff.name }}</span>
-                                                <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ order.assigned_staff.role }}</span>
+                                            <div class="min-w-0 flex flex-wrap items-center gap-1.5">
+                                                <span class="truncate">{{ order.assigned_staff.name }}</span>
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ order.assigned_staff.role }}</span>
                                             </div>
                                         </div>
-                                        <button v-if="isAdmin" @click="order.assigned_staff = null" class="text-xs text-primary hover:underline font-semibold">Change Rider</button>
+                                        <button v-if="isAdmin" @click="order.assigned_staff = null" class="text-xs text-primary hover:underline font-semibold shrink-0 cursor-pointer">Change Rider</button>
                                     </div>
                                     <div v-else-if="isAdmin" class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                                         <select v-model="selectedStaffId" class="text-xs rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 py-2 flex-1">
@@ -560,7 +560,7 @@ const formatEventTitle = (event, item) => {
 
                                 <!-- State 2: Payment Collected — In Rider Custody / Floating -->
                                 <div v-else-if="order.pod_status === 'cash_collected'" class="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 space-y-3 shadow-xs">
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                                             <span>💼</span> Payment in Rider Custody (Float)
                                         </span>
@@ -604,7 +604,7 @@ const formatEventTitle = (event, item) => {
 
                                 <!-- State 3: Remitted to Store — Awaiting Reconcile -->
                                 <div v-else-if="order.pod_status === 'remitted_to_store'" class="p-4 rounded-xl bg-purple-50 dark:bg-purple-950/40 border-2 border-purple-300 dark:border-purple-700 space-y-3 shadow-xs">
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300 flex items-center gap-1.5">
                                             <span>📥</span> Remitted to Store
                                         </span>
@@ -634,7 +634,7 @@ const formatEventTitle = (event, item) => {
 
                                 <!-- State 4: Fully Reconciled -->
                                 <div v-else-if="order.pod_status === 'reconciled'" class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-700 space-y-2.5 shadow-xs">
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                                             <span>🔒</span> Reconciled & Audited in Cash Drawer
                                         </span>
@@ -660,22 +660,22 @@ const formatEventTitle = (event, item) => {
 
                     <!-- Order Lifecycle & Status History Timeline -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <span class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-base">
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-base shrink-0">
                                     📜
                                 </span>
-                                <div>
-                                    <h2 class="text-xl font-bold">Status Lifecycle & Audit History</h2>
+                                <div class="min-w-0">
+                                    <h2 class="text-base sm:text-xl font-bold">Status Lifecycle &amp; Audit History</h2>
                                     <p class="text-xs text-gray-500">Track all operational changes, status transitions, and user actions on this order.</p>
                                 </div>
                             </div>
-                            <span class="text-xs px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 font-bold text-gray-600 dark:text-gray-300">
+                            <span class="text-xs px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700 font-bold text-gray-600 dark:text-gray-300 shrink-0">
                                 {{ order.status_histories?.length || 0 }} Event(s)
                             </span>
                         </div>
 
-                        <div class="p-6 space-y-6">
+                        <div class="p-4 sm:p-6 space-y-5 sm:space-y-6">
                             <!-- Quick Add Audit Note Input -->
                             <div class="p-3 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-700/60">
                                 <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5 flex items-center gap-1.5">
@@ -742,7 +742,7 @@ const formatEventTitle = (event, item) => {
                                         </p>
 
                                         <!-- Actor / User badge -->
-                                        <div class="mt-2.5 pt-2 border-t border-gray-200/60 dark:border-gray-700/40 flex items-center justify-between text-[11px] text-gray-500">
+                                        <div class="mt-2.5 pt-2 border-t border-gray-200/60 dark:border-gray-700/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
                                             <div class="flex items-center gap-1.5">
                                                 <span class="w-4 h-4 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-[9px] font-bold">
                                                     {{ ['order_placed', 'payment_verified'].includes(history.event) && !history.user ? '⚙️' : '👤' }}
@@ -769,52 +769,52 @@ const formatEventTitle = (event, item) => {
                     </div>
                 </div>
                 
-                <div class="lg:col-span-1 space-y-8">
+                <div class="lg:col-span-1 space-y-5 sm:space-y-8 min-w-0">
                     <!-- Customer Details -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                            <h2 class="text-xl font-bold">Customer Info</h2>
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                            <h2 class="text-base sm:text-xl font-bold">Customer Info</h2>
                         </div>
-                        <div class="p-6 space-y-4">
+                        <div class="p-4 sm:p-6 space-y-3 sm:space-y-4">
                             <div>
-                                <p class="text-sm text-gray-500 mb-1">Name</p>
-                                <p class="font-bold text-lg">{{ order.customer ? order.customer.name : 'Guest' }}</p>
+                                <p class="text-xs sm:text-sm text-gray-500 mb-0.5">Name</p>
+                                <p class="font-bold text-base sm:text-lg break-words">{{ order.customer ? order.customer.name : 'Guest' }}</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-500 mb-1">Email</p>
-                                <p class="font-medium">{{ order.customer ? order.customer.email : order.guest_email }}</p>
+                                <p class="text-xs sm:text-sm text-gray-500 mb-0.5">Email</p>
+                                <p class="font-medium text-sm break-all">{{ order.customer ? order.customer.email : order.guest_email }}</p>
                             </div>
                             <div v-if="order.customer && order.customer.phone">
-                                <p class="text-sm text-gray-500 mb-1">Phone</p>
-                                <p class="font-medium">{{ order.customer.phone }}</p>
+                                <p class="text-xs sm:text-sm text-gray-500 mb-0.5">Phone</p>
+                                <p class="font-medium text-sm">{{ order.customer.phone }}</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Billing Info -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                            <h2 class="text-xl font-bold">Billing Info</h2>
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                            <h2 class="text-base sm:text-xl font-bold">Billing Info</h2>
                         </div>
-                        <div class="p-6 space-y-3 text-sm">
+                        <div class="p-4 sm:p-6 space-y-3 text-sm">
                             <div v-if="order.billing_name">
-                                <p class="text-gray-500 mb-0.5">Billing Name</p>
-                                <p class="font-semibold">{{ order.billing_name }}</p>
+                                <p class="text-gray-500 text-xs mb-0.5">Billing Name</p>
+                                <p class="font-semibold break-words">{{ order.billing_name }}</p>
                             </div>
                             <div v-if="order.billing_email">
-                                <p class="text-gray-500 mb-0.5">Billing Email</p>
-                                <p class="font-semibold">{{ order.billing_email }}</p>
+                                <p class="text-gray-500 text-xs mb-0.5">Billing Email</p>
+                                <p class="font-semibold break-all">{{ order.billing_email }}</p>
                             </div>
                             <div v-if="order.billing_phone">
-                                <p class="text-gray-500 mb-0.5">Phone</p>
+                                <p class="text-gray-500 text-xs mb-0.5">Phone</p>
                                 <p class="font-semibold">{{ order.billing_phone }}</p>
                             </div>
                             <div v-if="order.billing_address">
-                                <p class="text-gray-500 mb-0.5">Address</p>
-                                <p class="font-semibold">{{ order.billing_address }}</p>
+                                <p class="text-gray-500 text-xs mb-0.5">Address</p>
+                                <p class="font-semibold break-words">{{ order.billing_address }}</p>
                             </div>
                             <div>
-                                <p class="text-gray-500 mb-0.5">Delivery Method</p>
+                                <p class="text-gray-500 text-xs mb-0.5">Delivery Method</p>
                                 <p class="font-semibold capitalize">{{ order.delivery_method || 'delivery' }}</p>
                             </div>
                             <div v-if="!order.billing_name && !order.billing_email" class="text-gray-400 text-xs italic">
@@ -825,12 +825,12 @@ const formatEventTitle = (event, item) => {
 
                     <!-- POS Fulfillment & Reservation -->
                     <div v-if="order.has_pos_items || order.pos_reservation_reference || order.inventory_reference" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-primary-soft flex items-center justify-between">
-                            <h2 class="text-xl font-bold flex items-center gap-2 text-primary">
-                                <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-primary-soft flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-base sm:text-xl font-bold flex items-center gap-2 text-primary">
+                                <svg class="w-5 h-5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                                 POS Fulfillment
                             </h2>
-                            <span class="px-2.5 py-1 text-xs font-bold uppercase rounded-full"
+                            <span class="px-2.5 py-1 text-xs font-bold uppercase rounded-full shrink-0"
                                 :class="{
                                     'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300': order.pos_reservation_status === 'reserved',
                                     'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300': order.pos_reservation_status === 'confirmed',
@@ -841,7 +841,7 @@ const formatEventTitle = (event, item) => {
                                 {{ order.pos_reservation_status || 'POS Linked' }}
                             </span>
                         </div>
-                        <div class="p-6 space-y-3 text-sm">
+                        <div class="p-4 sm:p-6 space-y-3 text-sm">
                             <div v-if="order.pos_reservation_reference">
                                 <p class="text-gray-500 mb-0.5">Reservation Ref</p>
                                 <p class="font-mono text-xs bg-gray-100 dark:bg-gray-700 p-2 rounded break-all">{{ order.pos_reservation_reference }}</p>
@@ -859,9 +859,9 @@ const formatEventTitle = (event, item) => {
                     
                     <!-- Payment Status Card -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex items-center justify-between">
-                            <h2 class="text-xl font-bold">Payment Status</h2>
-                            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border"
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-base sm:text-xl font-bold">Payment Status</h2>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border shrink-0"
                                 :class="{
                                     'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800': order.payment_status === 'paid',
                                     'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800': order.payment_status === 'pending',
@@ -870,17 +870,17 @@ const formatEventTitle = (event, item) => {
                                 {{ order.payment_status === 'paid' ? '✓ Paid' : (order.payment_status === 'failed' ? '✕ Failed' : '⏳ Pending') }}
                             </span>
                         </div>
-                        <div class="p-6 space-y-4">
+                        <div class="p-4 sm:p-6 space-y-4">
                             <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200/80 dark:border-gray-700/60 text-xs space-y-1.5">
-                                <div class="flex items-center justify-between">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-gray-500">Method:</span>
                                     <span class="font-bold capitalize text-gray-900 dark:text-white">
                                         {{ ['cod', 'pod'].includes(order.payment_method) ? 'Payment on Delivery (POD)' : (order.payment_method === 'bank_transfer' ? 'Direct Bank Transfer' : order.payment_method) }}
                                     </span>
                                 </div>
-                                <div v-if="order.payment_reference" class="flex items-center justify-between gap-2">
+                                <div v-if="order.payment_reference" class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-gray-500 shrink-0">Reference:</span>
-                                    <span class="font-mono text-[11px] truncate text-gray-700 dark:text-gray-300">{{ order.payment_reference }}</span>
+                                    <span class="font-mono text-[11px] break-all text-gray-700 dark:text-gray-300">{{ order.payment_reference }}</span>
                                 </div>
                             </div>
 
@@ -913,10 +913,10 @@ const formatEventTitle = (event, item) => {
 
                     <!-- Actions -->
                     <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl overflow-hidden border dark:border-gray-700">
-                        <div class="p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                            <h2 class="text-xl font-bold">Update Order Status</h2>
+                        <div class="p-4 sm:p-6 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                            <h2 class="text-base sm:text-xl font-bold">Update Order Status</h2>
                         </div>
-                        <div class="p-6">
+                        <div class="p-4 sm:p-6">
                             <!-- Locked if already cancelled -->
                             <div v-if="order.status === 'cancelled'" class="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 space-y-1.5">
                                 <div class="font-bold flex items-center gap-2 text-sm">
@@ -1011,18 +1011,18 @@ const formatEventTitle = (event, item) => {
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2">
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
                     <button
                         type="button"
                         @click="showCollectModal = false"
-                        class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 rounded-xl"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 rounded-xl text-center"
                     >
                         Cancel
                     </button>
                     <button
                         type="button"
                         @click="submitCollectCash"
-                        class="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs text-center"
                     >
                         Confirm Collection
                     </button>
@@ -1032,7 +1032,7 @@ const formatEventTitle = (event, item) => {
 
         <!-- ── Modal: Reconcile POD Cash ─────────────────────────── -->
         <div v-if="showReconcileModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-700">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">
                     Verify & Reconcile POD Cash
                 </h3>
@@ -1050,18 +1050,18 @@ const formatEventTitle = (event, item) => {
                     ></textarea>
                 </div>
 
-                <div class="flex items-center justify-end gap-2">
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
                     <button
                         type="button"
                         @click="showReconcileModal = false"
-                        class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 rounded-xl text-center"
                     >
                         Cancel
                     </button>
                     <button
                         type="button"
                         @click="submitReconcile"
-                        class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl text-center"
                     >
                         Confirm Reconciled
                     </button>
@@ -1071,12 +1071,12 @@ const formatEventTitle = (event, item) => {
 
         <!-- ── Modal: Warning Prompt for Order Cancellation ──────────────── -->
         <div v-if="showCancelPrompt" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-red-200 dark:border-red-900/60 space-y-4">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-red-200 dark:border-red-900/60 space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
                     <span class="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 flex items-center justify-center text-xl flex-shrink-0">
                         ⚠️
                     </span>
-                    <div>
+                    <div class="min-w-0">
                         <h3 class="text-base font-bold text-gray-900 dark:text-white">
                             Permanently Cancel Order #{{ order.id }}?
                         </h3>
@@ -1096,11 +1096,11 @@ const formatEventTitle = (event, item) => {
                     </ul>
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-2">
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2">
                     <button
                         @click="dismissCancelPrompt"
                         type="button"
-                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition text-center"
                     >
                         Nevermind, Keep Active
                     </button>
@@ -1108,7 +1108,7 @@ const formatEventTitle = (event, item) => {
                         @click="confirmCancelOrder"
                         :disabled="form.processing"
                         type="button"
-                        class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5"
                     >
                         <span>✓ Yes, Cancel Permanently</span>
                     </button>
@@ -1118,12 +1118,12 @@ const formatEventTitle = (event, item) => {
 
         <!-- ── Modal: Warning Prompt for Order Completion ──────────────── -->
         <div v-if="showCompletePrompt" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 dark:border-emerald-900/60 space-y-4">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-emerald-200 dark:border-emerald-900/60 space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
                     <span class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-xl flex-shrink-0">
                         📦
                     </span>
-                    <div>
+                    <div class="min-w-0">
                         <h3 class="text-base font-bold text-gray-900 dark:text-white">
                             Mark Order #{{ order.id }} as Completed?
                         </h3>
@@ -1144,11 +1144,11 @@ const formatEventTitle = (event, item) => {
                     </ul>
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-2">
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2">
                     <button
                         @click="dismissCompletePrompt"
                         type="button"
-                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold transition cursor-pointer text-center"
                     >
                         Nevermind, Go Back
                     </button>
@@ -1156,7 +1156,7 @@ const formatEventTitle = (event, item) => {
                         @click="confirmCompleteOrder"
                         :disabled="form.processing"
                         type="button"
-                        class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                        class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                         <span>✓ Yes, Complete & Close Order</span>
                     </button>

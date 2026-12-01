@@ -96,18 +96,7 @@ class ProductController extends Controller
         if ($request->has('search')) {
             $searchTerm = trim($request->search);
             if ($searchTerm !== '') {
-                $query->where(function ($q) use ($searchTerm) {
-                    $q->where('name', 'like', '%' . $searchTerm . '%')
-                        ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', '%' . $searchTerm . '%'))
-                        ->orWhereHas('posUnits', function ($uq) use ($searchTerm) {
-                            $uq->where('is_enabled_online', true)
-                               ->where('show_in_listing', true)
-                               ->where(function ($sub) use ($searchTerm) {
-                                   $sub->where('online_label', 'like', '%' . $searchTerm . '%')
-                                       ->orWhere('unit_name', 'like', '%' . $searchTerm . '%');
-                               });
-                        });
-                });
+                $this->expander->applySearchFilter($query, $searchTerm);
 
                 // Log full shop search (first page only to avoid inflating count on pagination clicks)
                 if ((int) $request->input('page', 1) <= 1) {

@@ -124,6 +124,59 @@ class StorefrontListingExpander
     }
 
     /**
+     * Split a search query into normalized tokens (supports multi-word searches like "Coca-Cola Carton"
+     * and tolerates extra spaces in product names like "Peak Yoghurt   1Liter").
+     *
+     * @return array<int, string>
+     */
+    public function tokenizeSearch(?string $searchTerm): array
+    {
+        if ($searchTerm === null) {
+            return [];
+        }
+
+        $trimmed = trim($searchTerm);
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $tokens = preg_split('/\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_slice(array_values(array_unique($tokens)), 0, 8);
+    }
+
+    /**
+     * Apply storefront search filtering to a Product query so products match when all search
+     * words appear across the product name, brand name, or any eligible split selling unit.
+     */
+    public function applySearchFilter(EloquentBuilder $query, string $searchTerm): void
+    {
+        $tokens = $this->tokenizeSearch($searchTerm);
+        if (empty($tokens)) {
+            return;
+        }
+
+        foreach ($tokens as $token) {
+            $like = '%' . $token . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('products.name', 'like', $like)
+                  ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', $like))
+                  ->orWhereHas('posUnits', function ($uq) use ($like) {
+                      $uq->where('unit_kind', 'additional')
+                         ->where('is_enabled_online', true)
+                         ->where('show_in_listing', true)
+                         ->where('synced_standard_price', '>', 0)
+                         ->where('quantity_in_base_units', '>', 1)
+                         ->where(function ($sub) use ($like) {
+                             $sub->where('online_label', 'like', $like)
+                                 ->orWhere('unit_name', 'like', $like);
+                         });
+                  });
+            });
+        }
+    }
+
+    /**
      * Build the base-product half of the UNION ALL slot query.
      */
     protected function buildBaseSlotQuery(EloquentBuilder $filteredQuery, ?string $searchTerm): QueryBuilder
@@ -132,26 +185,32 @@ class StorefrontListingExpander
         $query->columns = null;
         $query->orders = null;
 
-        if ($searchTerm !== null && $searchTerm !== '') {
-            $like = '%' . $searchTerm . '%';
-            $query->where(function ($q) use ($like) {
-                $q->where('products.name', 'like', $like)
-                  ->orWhereExists(function ($bq) use ($like) {
-                      $bq->select(DB::raw(1))
-                         ->from('brands')
-                         ->whereColumn('brands.id', 'products.brand_id')
-                         ->where('brands.name', 'like', $like);
-                  })
-                  ->orWhereNotExists(function ($uq) {
-                      $uq->select(DB::raw(1))
-                         ->from('product_pos_units')
-                         ->whereColumn('product_pos_units.product_id', 'products.id')
-                         ->where('product_pos_units.unit_kind', 'additional')
-                         ->where('product_pos_units.is_enabled_online', true)
-                         ->where('product_pos_units.show_in_listing', true)
-                         ->where('product_pos_units.synced_standard_price', '>', 0)
-                         ->where('product_pos_units.quantity_in_base_units', '>', 1);
-                  });
+        $tokens = $this->tokenizeSearch($searchTerm);
+        if (!empty($tokens)) {
+            $query->where(function ($outer) use ($tokens) {
+                $outer->where(function ($parentAllTokens) use ($tokens) {
+                    foreach ($tokens as $token) {
+                        $like = '%' . $token . '%';
+                        $parentAllTokens->where(function ($q) use ($like) {
+                            $q->where('products.name', 'like', $like)
+                              ->orWhereExists(function ($bq) use ($like) {
+                                  $bq->select(DB::raw(1))
+                                     ->from('brands')
+                                     ->whereColumn('brands.id', 'products.brand_id')
+                                     ->where('brands.name', 'like', $like);
+                              });
+                        });
+                    }
+                })->orWhereNotExists(function ($uq) {
+                    $uq->select(DB::raw(1))
+                       ->from('product_pos_units')
+                       ->whereColumn('product_pos_units.product_id', 'products.id')
+                       ->where('product_pos_units.unit_kind', 'additional')
+                       ->where('product_pos_units.is_enabled_online', true)
+                       ->where('product_pos_units.show_in_listing', true)
+                       ->where('product_pos_units.synced_standard_price', '>', 0)
+                       ->where('product_pos_units.quantity_in_base_units', '>', 1);
+                });
             });
         }
 
@@ -184,21 +243,24 @@ class StorefrontListingExpander
             );
         }
 
-        if ($searchTerm !== null && $searchTerm !== '') {
-            $like = '%' . $searchTerm . '%';
-            $query->where(function ($q) use ($like) {
-                $q->where('products.name', 'like', $like)
-                  ->orWhereExists(function ($bq) use ($like) {
-                      $bq->select(DB::raw(1))
-                         ->from('brands')
-                         ->whereColumn('brands.id', 'products.brand_id')
-                         ->where('brands.name', 'like', $like);
-                  })
-                  ->orWhereRaw(
-                      "COALESCE(NULLIF(TRIM(product_pos_units.online_label), ''), product_pos_units.unit_name) LIKE ?",
-                      [$like]
-                  );
-            });
+        $tokens = $this->tokenizeSearch($searchTerm);
+        if (!empty($tokens)) {
+            foreach ($tokens as $token) {
+                $like = '%' . $token . '%';
+                $query->where(function ($q) use ($like) {
+                    $q->where('products.name', 'like', $like)
+                      ->orWhereExists(function ($bq) use ($like) {
+                          $bq->select(DB::raw(1))
+                             ->from('brands')
+                             ->whereColumn('brands.id', 'products.brand_id')
+                             ->where('brands.name', 'like', $like);
+                      })
+                      ->orWhereRaw(
+                          "COALESCE(NULLIF(TRIM(product_pos_units.online_label), ''), product_pos_units.unit_name) LIKE ?",
+                          [$like]
+                      );
+                });
+            }
         }
 
         return $query;
@@ -508,7 +570,7 @@ class StorefrontListingExpander
             return $collection->values();
         }
 
-        $searchNormalized = $searchTerm ? trim(mb_strtolower($searchTerm)) : null;
+        $searchTokens = array_map(fn ($t) => mb_strtolower($t), $this->tokenizeSearch($searchTerm));
         $outOfStockRule   = $this->outOfStockBehavior();
 
         $results = collect();
@@ -524,12 +586,10 @@ class StorefrontListingExpander
                 continue;
             }
 
-            // Determine if parent matches the search term directly
-            $parentNameNormalized = mb_strtolower($product->name);
-            $parentBrandNormalized = mb_strtolower($product->brand?->name ?? '');
-            $parentMatched = !$searchNormalized 
-                || str_contains($parentNameNormalized, $searchNormalized) 
-                || ($parentBrandNormalized && str_contains($parentBrandNormalized, $searchNormalized));
+            // Determine if parent matches all search tokens directly (across name + brand)
+            $parentHaystack = mb_strtolower($product->name . ' ' . ($product->brand?->name ?? ''));
+            $parentMatched = empty($searchTokens)
+                || collect($searchTokens)->every(fn ($tok) => str_contains($parentHaystack, $tok));
 
             $listableUnits = $product->posUnits 
                 ? $product->posUnits->filter(function ($u) {
@@ -552,10 +612,10 @@ class StorefrontListingExpander
             if ($listableUnits->isNotEmpty()) {
                 foreach ($listableUnits as $unit) {
                     $unitLabel = trim($unit->online_label ?: $unit->unit_name);
-                    $unitLabelNormalized = mb_strtolower($unitLabel);
+                    $unitHaystack = $parentHaystack . ' ' . mb_strtolower($unitLabel);
 
-                    // If searching and neither parent nor this unit matched, skip
-                    if ($searchNormalized && !$parentMatched && !str_contains($unitLabelNormalized, $searchNormalized)) {
+                    // If searching and combined parent+unit text doesn't match all tokens, skip
+                    if (!empty($searchTokens) && !collect($searchTokens)->every(fn ($tok) => str_contains($unitHaystack, $tok))) {
                         continue;
                     }
 

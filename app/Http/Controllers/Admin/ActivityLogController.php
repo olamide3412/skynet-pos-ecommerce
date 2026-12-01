@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -135,6 +136,35 @@ class ActivityLogController extends Controller
 
             fclose($handle);
         }, 200, $headers);
+    }
+
+    /**
+     * Delete activity logs older than 3 days, 7 days, or 1 month (30 days).
+     */
+    public function clearOlderThan(Request $request)
+    {
+        $this->authorizeSuperAdmin();
+
+        $validated = $request->validate([
+            'days' => 'required|integer|in:3,7,30',
+        ]);
+
+        $days = (int) $validated['days'];
+        $cutoff = now()->subDays($days);
+        $label = $days === 30 ? '1 month (30 days)' : "{$days} days";
+
+        $deleted = ActivityLog::where('created_at', '<', $cutoff)->delete();
+
+        if ($deleted === 0) {
+            return back()->with('info', "No activity logs older than {$label} were found.");
+        }
+
+        ActivityLogger::system(
+            "Cleared {$deleted} activity log(s) older than {$label} (before {$cutoff->format('Y-m-d H:i')})",
+            ['deleted_count' => $deleted, 'days' => $days, 'cutoff' => $cutoff->toIso8601String()]
+        );
+
+        return back()->with('success', "Deleted {$deleted} activity log(s) older than {$label}.");
     }
 }
 

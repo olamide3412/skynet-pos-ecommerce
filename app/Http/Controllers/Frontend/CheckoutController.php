@@ -669,13 +669,35 @@ class CheckoutController extends Controller
     public function paystackWebhook(Request $request)
     {
         $paystack = new PaystackService();
-        $signature = $request->header('x-paystack-signature');
+        $signature = $request->header('x-paystack-signature')
+            ?: ($_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ?? $_SERVER['REDIRECT_HTTP_X_PAYSTACK_SIGNATURE'] ?? null);
+        $rawPayload = $request->getContent();
+        if ($rawPayload === '') {
+            $rawPayload = (string) file_get_contents('php://input');
+        }
 
-        if (!$paystack->isValidWebhookSignature($signature, $request->getContent())) {
-            Log::warning('Invalid Paystack Webhook Signature', $request->all());
+        if (!$paystack->isValidWebhookSignature($signature, $rawPayload)) {
+            $secretKey = trim((string) config('services.paystack.secret_key'));
+            $computedSig = $secretKey !== '' ? hash_hmac('sha512', $rawPayload, $secretKey) : '';
+
+            Log::warning('Invalid Paystack Webhook Signature', [
+                'has_signature'   => !empty($signature),
+                'signature_len'   => is_string($signature) ? strlen($signature) : 0,
+                'payload_len'     => strlen($rawPayload),
+                'received_prefix' => is_string($signature) && $signature !== '' ? substr($signature, 0, 8) : null,
+                'computed_prefix' => $computedSig !== '' ? substr($computedSig, 0, 8) : null,
+                'host'            => $request->getHost(),
+                'event'           => $request->input('event'),
+                'reference'       => $request->input('data.reference'),
+            ]);
             ActivityLogger::webhook("Rejected Paystack webhook: Invalid signature", [
                 'headers' => [
                     'x-paystack-signature' => $signature,
+                ],
+                'diagnostics' => [
+                    'has_signature' => !empty($signature),
+                    'payload_len'   => strlen($rawPayload),
+                    'host'          => $request->getHost(),
                 ],
                 'payload' => $request->all(),
             ], 'Paystack Webhook');
@@ -789,7 +811,8 @@ class CheckoutController extends Controller
     public function flutterwaveWebhook(Request $request)
     {
         $flutterwave = new FlutterwaveService();
-        $signature = $request->header('verif-hash');
+        $signature = $request->header('verif-hash')
+            ?: ($_SERVER['HTTP_VERIF_HASH'] ?? $_SERVER['REDIRECT_HTTP_VERIF_HASH'] ?? null);
 
         if (!$flutterwave->isValidWebhookSignature($signature)) {
             Log::warning('Invalid Flutterwave Webhook Signature');

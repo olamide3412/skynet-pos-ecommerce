@@ -38,19 +38,9 @@ Route::get('/search/suggestions', function (\Illuminate\Http\Request $request, \
     if (strlen($q) < 2)
         return response()->json([]);
 
-    $products = \App\Models\Product::where('status', true)
-        ->where(function ($sub) use ($q) {
-            $sub->where('name', 'like', '%' . $q . '%')
-                ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', '%' . $q . '%'))
-                ->orWhereHas('posUnits', function ($uq) use ($q) {
-                    $uq->where('is_enabled_online', true)
-                       ->where('show_in_listing', true)
-                       ->where(function ($uSub) use ($q) {
-                           $uSub->where('online_label', 'like', '%' . $q . '%')
-                                ->orWhere('unit_name', 'like', '%' . $q . '%');
-                       });
-                });
-        })
+    $productsQuery = \App\Models\Product::availableOnStorefront();
+    $expander->applySearchFilter($productsQuery, $q);
+    $products = $productsQuery
         ->with(array_merge(['category:id,name,slug', 'brand:id,name,slug,logo'], $expander->eagerLoad()))
         ->limit(8)
         ->get();
@@ -251,10 +241,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('products/related-by-ids', [AdminProductController::class, 'relatedByIds'])->name('products.related-by-ids');
             });
             Route::middleware('permission:products.create')->group(function () {
+                Route::get('products/create', [AdminProductController::class, 'create'])->name('products.create');
                 Route::post('products', [AdminProductController::class, 'store'])->name('products.store');
                 Route::post('products/import', [AdminProductController::class, 'import'])->name('products.import');
             });
             Route::middleware('permission:products.edit')->group(function () {
+                Route::get('products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
                 Route::match(['put', 'patch'], 'products/{product}', [AdminProductController::class, 'update'])->name('products.update');
             });
             Route::middleware('permission:products.delete')->group(function () {
@@ -482,6 +474,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 // Activity Logs Audit Trail
                 Route::get('activity-logs', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity-logs.index');
                 Route::get('activity-logs/export', [\App\Http\Controllers\Admin\ActivityLogController::class, 'export'])->name('activity-logs.export');
+                Route::delete('activity-logs/clear', [\App\Http\Controllers\Admin\ActivityLogController::class, 'clearOlderThan'])->name('activity-logs.clear');
             });
         }
         );

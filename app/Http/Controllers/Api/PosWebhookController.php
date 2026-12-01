@@ -26,7 +26,7 @@ class PosWebhookController extends Controller
         $rawBranchId = $request->header('X-Branch-Id', $request->input('branch_id'));
         $branchId = $rawBranchId !== null ? (int) $rawBranchId : null;
 
-        Log::info("POS Webhook received: [{$event}] for branch [{$branchId}]", [
+        Log::debug("POS Webhook received: [{$event}] for branch [{$branchId}]", [
             'ip'        => $request->ip(),
             'event'     => $event,
             'branch_id' => $branchId,
@@ -392,7 +392,7 @@ class PosWebhookController extends Controller
                 ], 200);
             }
 
-            Log::warning("POS item #{$posItemId} (Barcode: {$barcode}) not found in ecommerce catalog.");
+            Log::debug("POS item #{$posItemId} (Barcode: {$barcode}) not found in ecommerce catalog.");
 
             PosSyncLog::log('webhook_inventory', 'warning', "Webhook received for unmapped POS item #{$posItemId} (Barcode: {$barcode}). No product updated.", (string) $posItemId);
 

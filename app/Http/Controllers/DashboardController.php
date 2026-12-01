@@ -30,65 +30,92 @@ class DashboardController extends Controller
         // Check if user is a dedicated Rider / Dispatch profile
         $isRider = !$user->isSuperAdmin() && $user->hasRole('Rider / Dispatch') && !$user->can('orders.view_all');
 
-        // ── Shared Operational Metrics (Admin & Staff) ─────────────
-        $ordersBase = Order::query();
-        if ($isRider) {
-            $ordersBase->where('assigned_staff_id', $user->id);
+        // Granular Spatie permission checks (Super Admin always has full access)
+        $isSuperAdmin        = $user->isSuperAdmin();
+        $canViewOrders       = $isSuperAdmin || $user->can('orders.view');
+        $canViewAllOrders    = $isSuperAdmin || $user->can('orders.view_all');
+        $canViewStockAlerts  = !$isRider && ($isSuperAdmin || $user->can('inventory.view_stock_alerts') || $user->can('products.view'));
+        $canViewPodCash      = $isSuperAdmin || $user->can('pod.view_assigned') || $user->can('pod.reconcile');
+        $canViewPos          = $isSuperAdmin || $user->can('pos.view') || $user->can('products.view');
+
+        // ── Shared Operational Metrics (Permission-Scoped) ─────────
+        $totalOrdersCount     = 0;
+        $todayOrdersCount     = 0;
+        $pendingOrdersCount   = 0;
+        $completedOrdersCount = 0;
+        $ordersBase           = null;
+
+        if ($canViewOrders) {
+            $ordersBase = Order::query();
+            if ($isRider || !$canViewAllOrders) {
+                $ordersBase->where('assigned_staff_id', $user->id);
+            }
+
+            $totalOrdersCount     = (clone $ordersBase)->count();
+            $todayOrdersCount     = (clone $ordersBase)->whereDate('created_at', $today)->count();
+            $pendingOrdersCount   = (clone $ordersBase)->whereIn('status', ['pending', 'processing', 'shipped'])->count();
+            $completedOrdersCount = (clone $ordersBase)->where('status', 'completed')->count();
         }
 
-        $totalOrdersCount     = (clone $ordersBase)->count();
-        $todayOrdersCount     = (clone $ordersBase)->whereDate('created_at', $today)->count();
-        $pendingOrdersCount   = (clone $ordersBase)->whereIn('status', ['pending', 'processing', 'shipped'])->count();
-        $completedOrdersCount = (clone $ordersBase)->where('status', 'completed')->count();
-
-        // Stock alerts (hidden/0 for dedicated riders)
-        $lowStockCount        = $isRider ? 0 : Product::where('stock', '>', 0)->where('stock', '<=', 5)->count();
-        $outOfStockCount      = $isRider ? 0 : Product::where('stock', '<=', 0)->count();
-        $totalProductsCount   = $isRider ? 0 : Product::count();
+        // Stock alerts (only queried when user has inventory alert or catalog view permission)
+        $lowStockCount      = $canViewStockAlerts ? Product::where('stock', '>', 0)->where('stock', '<=', 5)->count() : 0;
+        $outOfStockCount    = $canViewStockAlerts ? Product::where('stock', '<=', 0)->count() : 0;
+        $totalProductsCount = $canViewStockAlerts ? Product::count() : 0;
 
         // Top 5 products running low or out of stock
-        $lowStockProducts = $isRider ? [] : Product::select('id', 'name', 'sku', 'slug', 'stock', 'price', 'image', 'inventory_source')
-            ->where('stock', '<=', 5)
-            ->orderBy('stock', 'asc')
-            ->limit(5)
-            ->get();
+        $lowStockProducts = $canViewStockAlerts
+            ? Product::select('id', 'name', 'sku', 'slug', 'stock', 'price', 'image', 'inventory_source')
+                ->where('stock', '<=', 5)
+                ->orderBy('stock', 'asc')
+                ->limit(5)
+                ->get()
+            : [];
 
-        // POD Cash float in custody (Cash collected from customers but not yet remitted to store)
-        $podCashInHand = (float) Order::where(function ($q) use ($user) {
-                $q->where('assigned_staff_id', $user->id)
-                  ->orWhere('remitted_by_staff_id', $user->id);
-            })
-            ->where('payment_method', 'pod')
-            ->where('pod_status', 'cash_collected')
-            ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
+        // POD Cash float in custody (only queried when user has POD permission)
+        $podCashInHand               = 0.0;
+        $podCashInHandCount          = 0;
+        $podRemittedPendingReconcile = 0.0;
+        $podRemittedToday            = 0.0;
 
-        $podCashInHandCount = Order::where(function ($q) use ($user) {
-                $q->where('assigned_staff_id', $user->id)
-                  ->orWhere('remitted_by_staff_id', $user->id);
-            })
-            ->where('payment_method', 'pod')
-            ->where('pod_status', 'cash_collected')
-            ->count();
+        if ($canViewPodCash) {
+            $podCashInHand = (float) Order::where(function ($q) use ($user) {
+                    $q->where('assigned_staff_id', $user->id)
+                      ->orWhere('remitted_by_staff_id', $user->id);
+                })
+                ->where('payment_method', 'pod')
+                ->where('pod_status', 'cash_collected')
+                ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
 
-        $podRemittedPendingReconcile = (float) Order::where(function ($q) use ($user) {
-                $q->where('assigned_staff_id', $user->id)
-                  ->orWhere('remitted_by_staff_id', $user->id);
-            })
-            ->where('payment_method', 'pod')
-            ->where('pod_status', 'remitted_to_store')
-            ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
+            $podCashInHandCount = Order::where(function ($q) use ($user) {
+                    $q->where('assigned_staff_id', $user->id)
+                      ->orWhere('remitted_by_staff_id', $user->id);
+                })
+                ->where('payment_method', 'pod')
+                ->where('pod_status', 'cash_collected')
+                ->count();
 
-        $podRemittedToday = (float) Order::where(function ($q) use ($user) {
-                $q->where('assigned_staff_id', $user->id)
-                  ->orWhere('remitted_by_staff_id', $user->id);
-            })
-            ->where('payment_method', 'pod')
-            ->whereIn('pod_status', ['remitted_to_store', 'reconciled'])
-            ->whereDate('pod_remitted_at', $today)
-            ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
+            $podRemittedPendingReconcile = (float) Order::where(function ($q) use ($user) {
+                    $q->where('assigned_staff_id', $user->id)
+                      ->orWhere('remitted_by_staff_id', $user->id);
+                })
+                ->where('payment_method', 'pod')
+                ->where('pod_status', 'remitted_to_store')
+                ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
 
-        // POS Connection status
-        $posConnection = PosConnection::select('is_connected', 'connected_at', 'pos_branch_id', 'pos_branch_name')->first();
+            $podRemittedToday = (float) Order::where(function ($q) use ($user) {
+                    $q->where('assigned_staff_id', $user->id)
+                      ->orWhere('remitted_by_staff_id', $user->id);
+                })
+                ->where('payment_method', 'pod')
+                ->whereIn('pod_status', ['remitted_to_store', 'reconciled'])
+                ->whereDate('pod_remitted_at', $today)
+                ->sum(DB::raw('COALESCE(pod_amount_collected, total_amount)'));
+        }
+
+        // POS Connection status (only queried when user has POS or Catalog permission)
+        $posConnection = $canViewPos
+            ? PosConnection::select('is_connected', 'connected_at', 'pos_branch_id', 'pos_branch_name')->first()
+            : null;
 
         // Order transformer for dashboard views
         $mapOrder = function ($order) use ($isAdmin, $isRider) {
@@ -111,20 +138,23 @@ class DashboardController extends Controller
             ];
         };
 
-        // Recent orders (latest 10)
-        $recentOrders = (clone $ordersBase)->with(['customer', 'items'])
-            ->latest()
-            ->limit(10)
-            ->get()
-            ->map($mapOrder);
+        // Recent & Today's orders (only queried when user has orders.view)
+        $recentOrders = $canViewOrders
+            ? (clone $ordersBase)->with(['customer', 'items'])
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->map($mapOrder)
+            : collect();
 
-        // Today's orders alone
-        $todayOrders = (clone $ordersBase)->with(['customer', 'items'])
-            ->whereDate('created_at', $today)
-            ->latest()
-            ->limit(50)
-            ->get()
-            ->map($mapOrder);
+        $todayOrders = $canViewOrders
+            ? (clone $ordersBase)->with(['customer', 'items'])
+                ->whereDate('created_at', $today)
+                ->latest()
+                ->limit(50)
+                ->get()
+                ->map($mapOrder)
+            : collect();
 
         // ── Financial & Executive Metrics (STRICTLY Admin & Super Admin) ──
         $financialStats = null;

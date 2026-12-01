@@ -13,6 +13,13 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
+    # Forward Payment Webhook Signature Headers (Apache/FastCGI safety)
+    RewriteCond %{HTTP:x-paystack-signature} .
+    RewriteRule .* - [E=HTTP_X_PAYSTACK_SIGNATURE:%{HTTP:X-Paystack-Signature}]
+
+    RewriteCond %{HTTP:verif-hash} .
+    RewriteRule .* - [E=HTTP_VERIF_HASH:%{HTTP:verif-hash}]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$

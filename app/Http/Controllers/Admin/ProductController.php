@@ -105,7 +105,63 @@ class ProductController extends Controller
             default      => $query->latest(),
         };
 
-        // List synced POS items for selection in the product creation modal
+        $perPageInput = $request->input('per_page', 25);
+        if ($perPageInput === 'all' || $perPageInput === 'ALL') {
+            $totalCount = (clone $query)->count();
+            $perPage = max(1, $totalCount);
+        } else {
+            $perPage = in_array((int)$perPageInput, [25, 50, 100], true) ? (int)$perPageInput : 25;
+        }
+
+        return Inertia::render('Admin/Products/Index', [
+            'products' => $query->paginate($perPage)->withQueryString(),
+            'categories' => Category::whereNull('parent_id')
+                ->with(['children' => fn($q) => $q->orderBy('name')])
+                ->orderBy('name')
+                ->get(),
+            'brands' => Brand::ordered()->get(['id', 'name', 'slug', 'logo', 'is_active', 'pos_brand_id']),
+            'store_settings' => \App\Models\StoreSetting::allAsArray(),
+            'filters' => array_merge($request->only(['search', 'category_id', 'brand_id', 'status', 'inventory_source', 'expiry_status', 'sort']), [
+                'per_page' => (string) $perPageInput,
+            ]),
+        ]);
+    }
+
+    /**
+     * Show the dedicated Create Product page.
+     */
+    public function create(Request $request)
+    {
+        return Inertia::render('Admin/Products/Form', array_merge(
+            [
+                'product'    => null,
+                'return_url' => $this->resolveReturnUrl($request),
+            ],
+            $this->getFormLookups()
+        ));
+    }
+
+    /**
+     * Show the dedicated Edit Product page.
+     */
+    public function edit(Request $request, Product $product)
+    {
+        $product->load(['category', 'brand', 'posUnits', 'syncedPosItem', 'variantMappings.syncedPosItem']);
+
+        return Inertia::render('Admin/Products/Form', array_merge(
+            [
+                'product'    => $product,
+                'return_url' => $this->resolveReturnUrl($request),
+            ],
+            $this->getFormLookups()
+        ));
+    }
+
+    /**
+     * Shared lookup datasets needed only on Create/Edit Product pages (not on the catalog table).
+     */
+    private function getFormLookups(): array
+    {
         $syncedItems = SyncedPosItem::where('is_active', true)
             ->select('pos_item_id', 'pos_item_name', 'pos_category_name', 'pos_brand_id', 'pos_brand_name', 'sku', 'barcode', 'item_reference', 'standard_price', 'buying_price', 'effective_availability', 'base_unit_name', 'mapping_status')
             ->orderBy('pos_item_name')
@@ -140,28 +196,44 @@ class ProductController extends Controller
             return $item;
         });
 
-        $perPageInput = $request->input('per_page', 25);
-        if ($perPageInput === 'all' || $perPageInput === 'ALL') {
-            $totalCount = (clone $query)->count();
-            $perPage = max(1, $totalCount);
-        } else {
-            $perPage = in_array((int)$perPageInput, [25, 50, 100], true) ? (int)$perPageInput : 25;
-        }
-
-        return Inertia::render('Admin/Products/Index', [
-            'products' => $query->paginate($perPage)->withQueryString(),
+        return [
             'categories' => Category::whereNull('parent_id')
                 ->with(['children' => fn($q) => $q->orderBy('name')])
                 ->with('attributes')
                 ->orderBy('name')
                 ->get(),
-            'brands' => Brand::ordered()->get(['id', 'name', 'slug', 'logo', 'is_active', 'pos_brand_id']),
+            'brands'           => Brand::ordered()->get(['id', 'name', 'slug', 'logo', 'is_active', 'pos_brand_id']),
             'synced_pos_items' => $syncedItems,
-            'store_settings' => \App\Models\StoreSetting::allAsArray(),
-            'filters' => array_merge($request->only(['search', 'category_id', 'brand_id', 'status', 'inventory_source', 'expiry_status', 'sort']), [
-                'per_page' => (string) $perPageInput,
-            ]),
-        ]);
+            'store_settings'   => \App\Models\StoreSetting::allAsArray(),
+        ];
+    }
+
+    /**
+     * Validate and resolve an optional return_url back to the filtered catalog list.
+     */
+    private function resolveReturnUrl(Request $request): string
+    {
+        $fallback = route('admin.products.index');
+        $raw = trim((string) $request->input('return_url', ''));
+        if ($raw === '') {
+            return $fallback;
+        }
+
+        // Allow only relative /admin/products paths (or same-host URLs pointing to /admin/products)
+        $parsed = parse_url($raw);
+        if ($parsed === false) {
+            return $fallback;
+        }
+        if (!empty($parsed['host']) && strcasecmp($parsed['host'], $request->getHost()) !== 0) {
+            return $fallback;
+        }
+        $path = $parsed['path'] ?? '';
+        if ($path !== '/admin/products' && !str_starts_with($path, '/admin/products?')) {
+            return $fallback;
+        }
+
+        $query = !empty($parsed['query']) ? ('?' . $parsed['query']) : '';
+        return $path . $query;
     }
 
     /** AJAX: search products for the related-products picker */
@@ -255,6 +327,12 @@ class ProductController extends Controller
         if (($validated['inventory_source'] ?? '') === 'pos' && !empty($validated['pos_item_id'])) {
             $syncedItem = SyncedPosItem::where('pos_item_id', $validated['pos_item_id'])->first();
             if ($syncedItem) {
+                $syncedName = trim((string) ($syncedItem->pos_item_name ?? ''));
+                if ($syncedName !== '' && $syncedName !== 'Unnamed POS Item') {
+                    $validated['name'] = $syncedName;
+                } elseif ($product) {
+                    $validated['name'] = $product->name;
+                }
                 $validated['price'] = $syncedItem->standard_price;
                 if ($syncedItem->buying_price !== null) {
                     $validated['cost_price'] = $syncedItem->buying_price;
@@ -268,6 +346,9 @@ class ProductController extends Controller
                 if (empty($validated['brand_id']) && (!empty($syncedItem->pos_brand_id) || !empty($syncedItem->pos_brand_name))) {
                     $validated['brand_id'] = (new PosBrandResolver())->resolve($syncedItem->pos_brand_id, $syncedItem->pos_brand_name);
                 }
+            } elseif ($product) {
+                // Keep existing POS product name locked even if local synced cache is temporarily missing
+                $validated['name'] = $product->name;
             }
         } else {
             // Preserve POS buying_price if converting a POS product to Ecommerce Only without a manual cost_price override
@@ -449,7 +530,14 @@ class ProductController extends Controller
             'inventory_source' => $product->inventory_source,
         ]);
 
-        return back()->with('success', 'Product created successfully.');
+        if (filter_var($request->input('stay', false), FILTER_VALIDATE_BOOLEAN)) {
+            return redirect()->route('admin.products.edit', [
+                'product'    => $product->id,
+                'return_url' => $this->resolveReturnUrl($request),
+            ])->with('success', 'Product created successfully.');
+        }
+
+        return redirect()->to($this->resolveReturnUrl($request))->with('success', 'Product created successfully.');
     }
 
     public function update(Request $request, Product $product)
@@ -457,6 +545,11 @@ class ProductController extends Controller
         // Decode related_products JSON string before validation (FormData sends strings)
         if ($request->has('related_products') && is_string($request->related_products)) {
             $request->merge(['related_products' => json_decode($request->related_products, true) ?: []]);
+        }
+
+        // Clear stale pos_item_id before validation when switching to Ecommerce Only
+        if ($request->input('inventory_source') === 'ecommerce') {
+            $request->merge(['pos_item_id' => null]);
         }
 
         $oldPosItemId = $product->pos_item_id;
@@ -492,11 +585,10 @@ class ProductController extends Controller
             // Unmapped or converted to Ecommerce Only
             $product->posUnits()->delete();
             SyncedPosItem::where('pos_item_id', $oldPosItemId)->update(['mapping_status' => 'unmapped']);
-            $this->apiClient->unregisterMappings([$oldPosItemId]);
             try {
-                $this->catalogService->reconcileAllMappings();
+                $this->apiClient->unregisterMappings([$oldPosItemId]);
             } catch (\Throwable $e) {
-                // Non-blocking reconciliation
+                \Illuminate\Support\Facades\Log::warning("Failed to unregister POS mapping #{$oldPosItemId} during product update: {$e->getMessage()}");
             }
         }
 
@@ -509,7 +601,11 @@ class ProductController extends Controller
             'stock'      => $product->stock,
         ]);
 
-        return back()->with('success', 'Product updated successfully.');
+        if (filter_var($request->input('stay', false), FILTER_VALIDATE_BOOLEAN)) {
+            return back()->with('success', 'Product updated successfully.');
+        }
+
+        return redirect()->to($this->resolveReturnUrl($request))->with('success', 'Product updated successfully.');
     }
 
     public function destroy(Product $product)

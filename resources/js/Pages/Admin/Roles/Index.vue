@@ -18,7 +18,15 @@ const props = defineProps({
     },
 });
 
-// Modals
+// View Mode: 'cards' | 'matrix'
+const viewMode = ref('cards');
+const matrixSearch = ref('');
+
+// Inspect (Read-only) Modal
+const inspectingRole = ref(null);
+const inspectSearch = ref('');
+
+// Create / Edit Modal
 const showModal = ref(false);
 const isEditing = ref(false);
 const editingRoleId = ref(null);
@@ -27,13 +35,122 @@ const selectedPermissions = ref([]);
 const isSubmitting = ref(false);
 const searchPermission = ref('');
 
+// Flat map: permName -> human-readable label
+const permissionLabelMap = computed(() => {
+    const map = {};
+    Object.values(props.permissionModules || {}).forEach(perms => {
+        Object.entries(perms || {}).forEach(([key, label]) => {
+            map[key] = label;
+        });
+    });
+    return map;
+});
+
+const getPermissionLabel = (permName) => permissionLabelMap.value[permName] || permName;
+
 const allPermissionNames = computed(() => {
     const list = [];
-    Object.values(props.permissionModules).forEach(perms => {
-        Object.keys(perms).forEach(p => list.push(p));
+    Object.values(props.permissionModules || {}).forEach(perms => {
+        Object.keys(perms || {}).forEach(p => list.push(p));
     });
     return list;
 });
+
+// Return a Set of permission names for fast lookups per role
+const getRolePermissionSet = (role) => {
+    return new Set((role?.permissions || []).map(p => p.name));
+};
+
+// Module breakdown for a role card: [{ moduleName, grantedCount, totalCount, grantedList: [{ name, label }] }]
+const getRoleModuleSummary = (role) => {
+    const permSet = getRolePermissionSet(role);
+    const summary = [];
+    Object.entries(props.permissionModules || {}).forEach(([moduleName, perms]) => {
+        const entries = Object.entries(perms || {});
+        const grantedList = entries
+            .filter(([key]) => permSet.has(key))
+            .map(([name, label]) => ({ name, label }));
+        if (grantedList.length > 0) {
+            summary.push({
+                moduleName,
+                grantedCount: grantedList.length,
+                totalCount: entries.length,
+                grantedList,
+            });
+        }
+    });
+    return summary;
+};
+
+// Filtered modules for the Create/Edit modal search
+const filteredModalModules = computed(() => {
+    const q = searchPermission.value.trim().toLowerCase();
+    const result = {};
+    Object.entries(props.permissionModules || {}).forEach(([moduleName, perms]) => {
+        if (!q) {
+            result[moduleName] = perms;
+            return;
+        }
+        const moduleMatches = moduleName.toLowerCase().includes(q);
+        const matched = {};
+        Object.entries(perms || {}).forEach(([permName, label]) => {
+            if (moduleMatches || permName.toLowerCase().includes(q) || String(label).toLowerCase().includes(q)) {
+                matched[permName] = label;
+            }
+        });
+        if (Object.keys(matched).length > 0) {
+            result[moduleName] = matched;
+        }
+    });
+    return result;
+});
+
+// Filtered modules for the Matrix comparison view
+const filteredMatrixModules = computed(() => {
+    const q = matrixSearch.value.trim().toLowerCase();
+    const result = {};
+    Object.entries(props.permissionModules || {}).forEach(([moduleName, perms]) => {
+        if (!q) {
+            result[moduleName] = perms;
+            return;
+        }
+        const moduleMatches = moduleName.toLowerCase().includes(q);
+        const matched = {};
+        Object.entries(perms || {}).forEach(([permName, label]) => {
+            if (moduleMatches || permName.toLowerCase().includes(q) || String(label).toLowerCase().includes(q)) {
+                matched[permName] = label;
+            }
+        });
+        if (Object.keys(matched).length > 0) {
+            result[moduleName] = matched;
+        }
+    });
+    return result;
+});
+
+// Filtered module summary inside the Read-Only Inspect Role modal
+const inspectingRoleModules = computed(() => {
+    if (!inspectingRole.value) return [];
+    const summary = getRoleModuleSummary(inspectingRole.value);
+    const q = inspectSearch.value.trim().toLowerCase();
+    if (!q) return summary;
+    return summary
+        .map(mod => ({
+            ...mod,
+            grantedList: mod.grantedList.filter(
+                p =>
+                    mod.moduleName.toLowerCase().includes(q) ||
+                    p.name.toLowerCase().includes(q) ||
+                    p.label.toLowerCase().includes(q)
+            ),
+        }))
+        .filter(mod => mod.grantedList.length > 0);
+});
+
+const openInspectModal = (role) => {
+    inspectingRole.value = role;
+    inspectSearch.value = '';
+};
 
 const openCreateModal = () => {
     isEditing.value = false;
@@ -45,6 +162,7 @@ const openCreateModal = () => {
 };
 
 const openEditModal = (role) => {
+    inspectingRole.value = null;
     isEditing.value = true;
     editingRoleId.value = role.id;
     roleName.value = role.name;
@@ -75,10 +193,8 @@ const toggleModuleAll = (modulePerms) => {
     const permKeys = Object.keys(modulePerms);
     const allSelected = permKeys.every(k => selectedPermissions.value.includes(k));
     if (allSelected) {
-        // Unselect all in module
         selectedPermissions.value = selectedPermissions.value.filter(k => !permKeys.includes(k));
     } else {
-        // Add missing
         permKeys.forEach(k => {
             if (!selectedPermissions.value.includes(k)) {
                 selectedPermissions.value.push(k);
@@ -90,6 +206,10 @@ const toggleModuleAll = (modulePerms) => {
 const isModuleAllSelected = (modulePerms) => {
     const permKeys = Object.keys(modulePerms);
     return permKeys.length > 0 && permKeys.every(k => selectedPermissions.value.includes(k));
+};
+
+const getModuleSelectedCount = (modulePerms) => {
+    return Object.keys(modulePerms).filter(k => selectedPermissions.value.includes(k)).length;
 };
 
 const selectAllGlobal = () => {
@@ -149,14 +269,38 @@ const deleteRole = (role) => {
                         </span>
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white mt-1 flex items-center gap-2">
-                        <span>👥</span> Roles & Permissions
+                        <span>👥</span> Roles &amp; Permissions
                     </h1>
                     <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                        Define role templates and assign modular capabilities. Staff members can hold multiple roles simultaneously.
+                        Inspect what each role can access in plain English, compare roles side-by-side, or customize permissions.
                     </p>
                 </div>
 
-                <div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- View Mode Switcher -->
+                    <div class="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                        <button
+                            type="button"
+                            @click="viewMode = 'cards'"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                            :class="viewMode === 'cards'
+                                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-2xs'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                        >
+                            Role Cards
+                        </button>
+                        <button
+                            type="button"
+                            @click="viewMode = 'matrix'"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                            :class="viewMode === 'matrix'
+                                ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-2xs'
+                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+                        >
+                            Compare Matrix
+                        </button>
+                    </div>
+
                     <button
                         type="button"
                         @click="openCreateModal"
@@ -167,8 +311,8 @@ const deleteRole = (role) => {
                 </div>
             </div>
 
-            <!-- ── Role Cards Grid ─────────────────────────────────── -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+            <!-- ── VIEW 1: Role Cards Grid ─────────────────────────── -->
+            <div v-if="viewMode === 'cards'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
                 <div
                     v-for="role in roles"
                     :key="role.id"
@@ -176,8 +320,10 @@ const deleteRole = (role) => {
                 >
                     <div>
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-bold uppercase tracking-wider text-primary">Role Template</span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-primary">
+                                {{ role.permissions?.length || 0 }} / {{ allPermissionNames.length }} Permissions
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
                                 {{ role.users_count }} staff {{ role.users_count === 1 ? 'member' : 'members' }}
                             </span>
                         </div>
@@ -186,56 +332,269 @@ const deleteRole = (role) => {
                             {{ role.name }}
                         </h3>
 
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mb-3.5 leading-relaxed">
                             {{ defaultRoleTemplates[role.name]?.description || 'Custom modular staff role template.' }}
                         </p>
 
-                        <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-300 mb-2">
-                            <strong class="text-primary">{{ role.permissions?.length || 0 }}</strong> capabilities granted
+                        <!-- Module Coverage Badges -->
+                        <div v-if="getRoleModuleSummary(role).length" class="space-y-1.5 mb-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                                Access Areas
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span
+                                    v-for="mod in getRoleModuleSummary(role)"
+                                    :key="mod.moduleName"
+                                    class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+                                    :class="mod.grantedCount === mod.totalCount
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600'"
+                                    :title="mod.grantedList.map(p => p.label).join(' • ')"
+                                >
+                                    <span>{{ mod.moduleName }}</span>
+                                    <span class="text-[10px] font-bold opacity-75">({{ mod.grantedCount }}/{{ mod.totalCount }})</span>
+                                </span>
+                            </div>
                         </div>
-
-                        <!-- Pill previews of permissions -->
-                        <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto mb-4">
-                            <span
-                                v-for="p in (role.permissions || []).slice(0, 8)"
-                                :key="p.id"
-                                class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
-                            >
-                                {{ p.name }}
-                            </span>
-                            <span
-                                v-if="(role.permissions || []).length > 8"
-                                class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary"
-                            >
-                                +{{ (role.permissions || []).length - 8 }} more
-                            </span>
+                        <div v-else class="text-xs text-gray-400 italic mb-4">
+                            No permissions assigned yet.
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-end gap-2">
+                    <div class="pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
                         <button
                             type="button"
-                            @click="openEditModal(role)"
-                            class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-primary hover:text-white text-gray-700 dark:text-gray-300 text-xs font-bold transition cursor-pointer"
+                            @click="openInspectModal(role)"
+                            class="text-xs font-bold text-primary hover:underline transition cursor-pointer flex items-center gap-1"
                         >
-                            Edit Permissions
+                            <span>View All Permissions</span>
+                            <span>→</span>
                         </button>
-                        <button
-                            v-if="!['Administrator', 'Super Administrator'].includes(role.name)"
-                            type="button"
-                            @click="deleteRole(role)"
-                            class="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-600 hover:text-white text-red-600 text-xs font-bold transition cursor-pointer"
-                            title="Delete custom role"
-                        >
-                            Delete
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="openEditModal(role)"
+                                class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-primary hover:text-white text-gray-700 dark:text-gray-300 text-xs font-bold transition cursor-pointer"
+                            >
+                                Edit
+                            </button>
+                            <button
+                                v-if="!['Administrator', 'Super Administrator'].includes(role.name)"
+                                type="button"
+                                @click="deleteRole(role)"
+                                class="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 hover:bg-red-600 hover:text-white text-red-600 text-xs font-bold transition cursor-pointer"
+                                title="Delete custom role"
+                            >
+                                Delete
+                            </button>
+                        </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- ── VIEW 2: Compare Roles Matrix Table ──────────────── -->
+            <div v-else class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs overflow-hidden mb-8">
+                <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/70 dark:bg-gray-900/40">
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900 dark:text-white">Role Permissions Comparison Matrix</h2>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            Compare every capability across all roles side-by-side. Click any role header to edit its permissions.
+                        </p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <input
+                            v-model="matrixSearch"
+                            type="text"
+                            placeholder="Filter permissions (e.g. order, cash, POS)..."
+                            class="w-full text-xs rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white pl-3 pr-7 py-2 focus:ring-primary"
+                        />
+                        <button
+                            v-if="matrixSearch"
+                            type="button"
+                            @click="matrixSearch = ''"
+                            class="absolute right-2.5 top-2 text-gray-400 hover:text-gray-600 text-xs cursor-pointer"
+                        >✕</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/60">
+                                <th class="py-3 px-4 font-bold text-gray-600 dark:text-gray-300 sticky left-0 bg-gray-50 dark:bg-gray-900 z-10 min-w-[240px]">
+                                    Capability / Permission
+                                </th>
+                                <th
+                                    v-for="role in roles"
+                                    :key="role.id"
+                                    class="py-3 px-3 text-center font-bold text-gray-800 dark:text-gray-100 min-w-[120px]"
+                                >
+                                    <button
+                                        type="button"
+                                        @click="openEditModal(role)"
+                                        class="hover:text-primary transition cursor-pointer inline-flex flex-col items-center"
+                                        :title="`Click to edit ${role.name} permissions`"
+                                    >
+                                        <span class="leading-tight">{{ role.name }}</span>
+                                        <span class="text-[10px] font-semibold text-gray-400 mt-0.5">
+                                            {{ role.permissions?.length || 0 }}/{{ allPermissionNames.length }}
+                                        </span>
+                                    </button>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700/60">
+                            <template v-for="(perms, moduleName) in filteredMatrixModules" :key="moduleName">
+                                <!-- Module Group Row -->
+                                <tr class="bg-gray-100/80 dark:bg-gray-900/80">
+                                    <td :colspan="roles.length + 1" class="py-2 px-4 text-[11px] font-extrabold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                                        📁 {{ moduleName }}
+                                    </td>
+                                </tr>
+                                <!-- Individual Permissions -->
+                                <tr
+                                    v-for="(label, permName) in perms"
+                                    :key="permName"
+                                    class="hover:bg-gray-50/70 dark:hover:bg-gray-700/30 transition"
+                                >
+                                    <td class="py-2.5 px-4 sticky left-0 bg-white dark:bg-gray-800 z-10 border-r border-gray-100 dark:border-gray-700/60">
+                                        <div class="font-semibold text-gray-900 dark:text-white leading-snug">{{ label }}</div>
+                                        <div class="text-[10px] font-mono text-gray-400">{{ permName }}</div>
+                                    </td>
+                                    <td
+                                        v-for="role in roles"
+                                        :key="role.id"
+                                        class="py-2.5 px-3 text-center"
+                                    >
+                                        <span
+                                            v-if="getRolePermissionSet(role).has(permName)"
+                                            class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs"
+                                            title="Granted"
+                                        >
+                                            ✓
+                                        </span>
+                                        <span v-else class="text-gray-300 dark:text-gray-600 font-bold">—</span>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr v-if="Object.keys(filteredMatrixModules).length === 0">
+                                <td :colspan="roles.length + 1" class="py-10 text-center text-gray-400">
+                                    No permissions match "{{ matrixSearch }}".
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
         </div>
 
-        <!-- ── Modal: Create / Edit Role with Internal Scroll ─────── -->
+        <!-- ── Modal 1: Read-Only "View All Permissions" Inspector ──── -->
+        <div
+            v-if="inspectingRole"
+            class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
+            @click.self="inspectingRole = null"
+        >
+            <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-2xl w-full max-h-[86vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-lg font-extrabold text-gray-900 dark:text-white">
+                                {{ inspectingRole.name }}
+                            </h3>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
+                                {{ inspectingRole.permissions?.length || 0 }} / {{ allPermissionNames.length }} granted
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {{ defaultRoleTemplates[inspectingRole.name]?.description || 'Custom modular staff role template.' }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="inspectingRole = null"
+                        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl font-bold p-1 cursor-pointer"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Search bar -->
+                <div class="px-6 py-3 border-b border-gray-100 dark:border-gray-700/70 bg-gray-50/60 dark:bg-gray-900/40 shrink-0">
+                    <input
+                        v-model="inspectSearch"
+                        type="text"
+                        placeholder="Search this role's permissions (e.g. invoice, POD, stock)..."
+                        class="w-full text-xs rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:ring-primary"
+                    />
+                </div>
+
+                <!-- Grouped Permissions List -->
+                <div class="flex-1 overflow-y-auto p-6 space-y-4 overscroll-contain">
+                    <div
+                        v-for="mod in inspectingRoleModules"
+                        :key="mod.moduleName"
+                        class="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/30"
+                    >
+                        <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-gray-200 dark:border-gray-700">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-gray-800 dark:text-gray-200">
+                                📁 {{ mod.moduleName }}
+                            </span>
+                            <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                {{ mod.grantedCount }} of {{ mod.totalCount }} enabled
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div
+                                v-for="perm in mod.grantedList"
+                                :key="perm.name"
+                                class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700/70"
+                            >
+                                <span class="text-emerald-500 font-bold text-xs mt-0.5 shrink-0">✓</span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-semibold text-gray-900 dark:text-white leading-snug">
+                                        {{ perm.label }}
+                                    </div>
+                                    <div class="text-[10px] font-mono text-gray-400 truncate">
+                                        {{ perm.name }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="inspectingRoleModules.length === 0" class="py-10 text-center text-xs text-gray-400">
+                        {{ inspectSearch ? `No permissions match "${inspectSearch}".` : 'This role has no permissions assigned.' }}
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="px-6 py-3.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90 flex items-center justify-between shrink-0">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                        Assigned to <strong>{{ inspectingRole.users_count }}</strong> staff {{ inspectingRole.users_count === 1 ? 'member' : 'members' }}
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            @click="inspectingRole = null"
+                            class="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl transition cursor-pointer"
+                        >
+                            Close
+                        </button>
+                        <button
+                            type="button"
+                            @click="openEditModal(inspectingRole)"
+                            class="px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-xl shadow-xs transition cursor-pointer"
+                        >
+                            Edit Permissions
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Modal 2: Create / Edit Role with Search & Friendly Labels ── -->
         <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
             <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden animate-fade-in">
                 
@@ -246,7 +605,7 @@ const deleteRole = (role) => {
                             <span>🛡</span> {{ isEditing ? 'Edit Role Capabilities' : 'Create Custom Role' }}
                         </h3>
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                            Check the permissions this role should grant to assigned staff members.
+                            Check the capabilities this role should grant to assigned staff members.
                         </p>
                     </div>
                     <button
@@ -293,41 +652,62 @@ const deleteRole = (role) => {
                         </div>
                     </div>
 
-                    <!-- Global Select Actions -->
-                    <div class="flex items-center justify-between pt-2 pb-1 border-b border-gray-200 dark:border-gray-700">
-                        <div class="text-xs font-bold text-gray-900 dark:text-white">
-                            Selected Capabilities: <span class="text-primary font-black">{{ selectedPermissions.length }}</span> of {{ allPermissionNames.length }}
+                    <!-- Search + Global Select Actions -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 pb-2 border-b border-gray-200 dark:border-gray-700">
+                        <div class="relative flex-1 max-w-sm">
+                            <input
+                                v-model="searchPermission"
+                                type="text"
+                                placeholder="Search permissions (e.g. invoice, stock, POD)..."
+                                class="w-full text-xs rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white pl-3 pr-7 py-2 focus:ring-primary"
+                            />
+                            <button
+                                v-if="searchPermission"
+                                type="button"
+                                @click="searchPermission = ''"
+                                class="absolute right-2.5 top-2 text-gray-400 hover:text-gray-600 text-xs cursor-pointer"
+                            >✕</button>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button
-                                type="button"
-                                @click="selectAllGlobal"
-                                class="text-xs font-bold text-primary hover:underline cursor-pointer"
-                            >
-                                Select All
-                            </button>
-                            <span class="text-gray-300">|</span>
-                            <button
-                                type="button"
-                                @click="clearAllGlobal"
-                                class="text-xs font-semibold text-gray-500 hover:underline cursor-pointer"
-                            >
-                                Reset
-                            </button>
+                        <div class="flex items-center justify-between sm:justify-end gap-3">
+                            <div class="text-xs font-bold text-gray-900 dark:text-white">
+                                Selected: <span class="text-primary font-black">{{ selectedPermissions.length }}</span> / {{ allPermissionNames.length }}
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="selectAllGlobal"
+                                    class="text-xs font-bold text-primary hover:underline cursor-pointer"
+                                >
+                                    Select All
+                                </button>
+                                <span class="text-gray-300">|</span>
+                                <button
+                                    type="button"
+                                    @click="clearAllGlobal"
+                                    class="text-xs font-semibold text-gray-500 hover:underline cursor-pointer"
+                                >
+                                    Reset
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Permission Modules Accordion / List -->
+                    <!-- Permission Modules List -->
                     <div class="space-y-4">
                         <div
-                            v-for="(perms, moduleName) in permissionModules"
+                            v-for="(perms, moduleName) in filteredModalModules"
                             :key="moduleName"
                             class="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30"
                         >
                             <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-200 dark:border-gray-600">
-                                <span class="font-bold text-xs uppercase tracking-wider text-gray-800 dark:text-gray-200 flex items-center gap-2">
-                                    📁 {{ moduleName }}
-                                </span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-xs uppercase tracking-wider text-gray-800 dark:text-gray-200">
+                                        📁 {{ moduleName }}
+                                    </span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                                        {{ getModuleSelectedCount(perms) }} / {{ Object.keys(perms).length }}
+                                    </span>
+                                </div>
                                 <button
                                     type="button"
                                     @click="toggleModuleAll(perms)"
@@ -341,7 +721,10 @@ const deleteRole = (role) => {
                                 <label
                                     v-for="(label, permName) in perms"
                                     :key="permName"
-                                    class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-white dark:hover:bg-gray-700 transition cursor-pointer border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
+                                    class="flex items-start gap-2.5 p-2.5 rounded-lg transition cursor-pointer border"
+                                    :class="selectedPermissions.includes(permName)
+                                        ? 'bg-white dark:bg-gray-800 border-primary/40 shadow-2xs'
+                                        : 'border-transparent hover:bg-white dark:hover:bg-gray-700 hover:border-gray-200 dark:hover:border-gray-600'"
                                 >
                                     <input
                                         type="checkbox"
@@ -350,15 +733,19 @@ const deleteRole = (role) => {
                                         class="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 mt-0.5"
                                     />
                                     <div class="min-w-0">
-                                        <div class="text-xs font-bold text-gray-900 dark:text-white leading-tight">
-                                            {{ permName }}
-                                        </div>
-                                        <div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                        <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug">
                                             {{ label }}
+                                        </div>
+                                        <div class="text-[10px] font-mono text-gray-400 dark:text-gray-500 mt-0.5 truncate">
+                                            {{ permName }}
                                         </div>
                                     </div>
                                 </label>
                             </div>
+                        </div>
+
+                        <div v-if="Object.keys(filteredModalModules).length === 0" class="py-8 text-center text-xs text-gray-400">
+                            No permissions match "{{ searchPermission }}".
                         </div>
                     </div>
 
@@ -369,7 +756,7 @@ const deleteRole = (role) => {
                     <button
                         type="button"
                         @click="showModal = false"
-                        class="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 rounded-xl transition cursor-pointer"
+                        class="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl transition cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -388,4 +775,3 @@ const deleteRole = (role) => {
 
     </AdminLayout>
 </template>
-

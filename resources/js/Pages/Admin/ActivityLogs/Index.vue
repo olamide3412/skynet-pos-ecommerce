@@ -23,6 +23,26 @@ const activePreset = ref('all');
 const selectedLogModal = ref(null);
 const copied = ref(false);
 
+// Clear older logs state
+const clearDays = ref(30);
+const isClearingLogs = ref(false);
+
+const clearOlderLogs = () => {
+    const label = clearDays.value === 30 ? '1 month (30 days)' : `${clearDays.value} days`;
+    if (!confirm(`Permanently delete all activity logs older than ${label}? This cannot be undone.`)) {
+        return;
+    }
+
+    isClearingLogs.value = true;
+    router.delete(route('admin.activity-logs.clear'), {
+        data: { days: clearDays.value },
+        preserveScroll: true,
+        onFinish: () => {
+            isClearingLogs.value = false;
+        },
+    });
+};
+
 const actionCategories = [
     { key: '', label: 'All Categories' },
     { key: 'auth', label: 'Auth & Security', color: 'indigo' },
@@ -183,7 +203,36 @@ const formatDate = (dateString) => {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <!-- Clear Older Logs Control -->
+                    <div class="flex items-center gap-1.5 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-xl p-1">
+                        <select
+                            v-model.number="clearDays"
+                            :disabled="isClearingLogs"
+                            class="text-xs font-semibold bg-transparent border-0 text-rose-700 dark:text-rose-300 focus:ring-0 py-1 pl-2 pr-7 cursor-pointer"
+                            title="Select age threshold for deleting old activity logs"
+                        >
+                            <option :value="3" class="bg-white dark:bg-slate-800 text-slate-900 dark:text-white">Older than 3 Days</option>
+                            <option :value="7" class="bg-white dark:bg-slate-800 text-slate-900 dark:text-white">Older than 7 Days</option>
+                            <option :value="30" class="bg-white dark:bg-slate-800 text-slate-900 dark:text-white">Older than 1 Month</option>
+                        </select>
+                        <button
+                            type="button"
+                            @click="clearOlderLogs"
+                            :disabled="isClearingLogs"
+                            class="px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-xs"
+                        >
+                            <svg v-if="isClearingLogs" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                            </svg>
+                            <svg v-else class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                            <span>{{ isClearingLogs ? 'Deleting...' : 'Delete' }}</span>
+                        </button>
+                    </div>
+
                     <button
                         @click="router.reload({ preserveScroll: true })"
                         type="button"

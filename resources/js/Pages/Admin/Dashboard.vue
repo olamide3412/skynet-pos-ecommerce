@@ -24,6 +24,18 @@ const props = defineProps({
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user || {});
+const isSuperAdmin = computed(() => !!page.props.auth?.isSuperAdmin);
+const userPermissions = computed(() => page.props.auth?.permissions || {});
+
+const can = (permission) => {
+    if (isSuperAdmin.value) return true;
+    return !!userPermissions.value[permission];
+};
+
+const canViewOrders      = computed(() => can('orders.view'));
+const canViewStockAlerts = computed(() => !props.isRider && (can('inventory.view_stock_alerts') || can('products.view')));
+const canViewPodCash     = computed(() => can('pod.view_assigned') || can('pod.reconcile'));
+const canViewPos         = computed(() => can('pos.view') || can('products.view'));
 
 const orderListTab = ref('today');
 
@@ -82,8 +94,11 @@ const maxChartRevenue = computed(() => {
 
                 <!-- Status & Quick Actions -->
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <!-- POS Status Badge -->
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold shadow-xs">
+                    <!-- POS Status Badge (Only for roles with POS or Catalog visibility) -->
+                    <div
+                        v-if="canViewPos && posStatus"
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold shadow-xs"
+                    >
                         <span
                             class="w-2.5 h-2.5 rounded-full"
                             :class="posStatus?.is_connected ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'"
@@ -93,20 +108,27 @@ const maxChartRevenue = computed(() => {
                         </span>
                     </div>
 
-                    <!-- Contextual Quick Action Button -->
+                    <!-- Contextual Quick Action Button (Permission-Gated) -->
                     <Link
-                        v-if="isAdmin"
+                        v-if="can('reports.end_of_day')"
                         :href="route('admin.reports.end-of-day')"
                         class="px-4 py-2 text-xs font-bold rounded-xl text-white bg-primary hover:bg-primary-dark transition shadow-xs flex items-center gap-1.5"
                     >
                         <span>📊</span> End of Day Report
                     </Link>
                     <Link
-                        v-else
+                        v-else-if="canViewOrders"
                         :href="route('admin.orders.index')"
                         class="px-4 py-2 text-xs font-bold rounded-xl text-white bg-primary hover:bg-primary-dark transition shadow-xs flex items-center gap-1.5"
                     >
                         <span>🛒</span> Fulfill Orders
+                    </Link>
+                    <Link
+                        v-else-if="can('products.view')"
+                        :href="route('admin.products.index')"
+                        class="px-4 py-2 text-xs font-bold rounded-xl text-white bg-primary hover:bg-primary-dark transition shadow-xs flex items-center gap-1.5"
+                    >
+                        <span>📦</span> Manage Catalog
                     </Link>
                 </div>
             </div>
@@ -198,6 +220,7 @@ const maxChartRevenue = computed(() => {
                         </div>
                     </div>
                     <Link
+                        v-if="canViewPodCash"
                         :href="route('admin.pod-cash.index', { tab: 'in_hand' })"
                         class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs whitespace-nowrap self-start sm:self-auto transition"
                     >
@@ -264,10 +287,10 @@ const maxChartRevenue = computed(() => {
                 </div>
             </div>
 
-            <!-- 3. General Staff View: Warehouse & Operations -->
-            <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <!-- 3. General Staff View: Warehouse & Operations (Permission-Gated KPIs) -->
+            <div v-else-if="canViewOrders || canViewStockAlerts" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 <!-- Action Queue -->
-                <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-amber-200 dark:border-amber-800/60 shadow-xs">
+                <div v-if="canViewOrders" class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-amber-200 dark:border-amber-800/60 shadow-xs">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Orders to Pack & Dispatch</span>
                         <span class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 flex items-center justify-center font-bold text-sm">📦</span>
@@ -279,7 +302,7 @@ const maxChartRevenue = computed(() => {
                 </div>
 
                 <!-- Today's Orders -->
-                <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
+                <div v-if="canViewOrders" class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Today's Orders</span>
                         <span class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm">🛒</span>
@@ -291,7 +314,7 @@ const maxChartRevenue = computed(() => {
                 </div>
 
                 <!-- Low Stock Items -->
-                <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
+                <div v-if="canViewStockAlerts" class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Low Stock Alert</span>
                         <span class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center font-bold text-sm">⚠️</span>
@@ -303,7 +326,7 @@ const maxChartRevenue = computed(() => {
                 </div>
 
                 <!-- Out of Stock Items -->
-                <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
+                <div v-if="canViewStockAlerts" class="bg-white dark:bg-gray-800 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Out of Stock</span>
                         <span class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center font-bold text-sm">🛑</span>
@@ -325,7 +348,11 @@ const maxChartRevenue = computed(() => {
                             <h2 class="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
                                 <span>📊</span> 7-Day Revenue Velocity
                             </h2>
-                            <Link :href="route('admin.revenue.index')" class="text-xs font-semibold text-primary hover:underline">
+                            <Link
+                                v-if="can('reports.revenue_profit')"
+                                :href="route('admin.revenue.index')"
+                                class="text-xs font-semibold text-primary hover:underline"
+                            >
                                 Full Analytics →
                             </Link>
                         </div>
@@ -434,10 +461,14 @@ const maxChartRevenue = computed(() => {
             </div>
 
             <!-- ── Grid: Low Stock Alert Watchlist & Recent Orders ── -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div v-if="canViewOrders || canViewStockAlerts" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                 
-                <!-- Recent / Today's Orders Register (2 cols) -->
-                <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs overflow-hidden flex flex-col justify-between">
+                <!-- Recent / Today's Orders Register -->
+                <div
+                    v-if="canViewOrders"
+                    :class="canViewStockAlerts ? 'lg:col-span-2' : 'lg:col-span-3'"
+                    class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs overflow-hidden flex flex-col justify-between"
+                >
                     <div>
                         <div class="p-4 sm:p-5 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
@@ -637,14 +668,19 @@ const maxChartRevenue = computed(() => {
                     </div>
                 </div>
 
-                <!-- Low Stock & Restock Alert Watchlist (1 col) -->
-                <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs p-5 flex flex-col justify-between">
+                <!-- Low Stock & Restock Alert Watchlist -->
+                <div
+                    v-if="canViewStockAlerts"
+                    :class="canViewOrders ? '' : 'lg:col-span-3'"
+                    class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xs p-5 flex flex-col justify-between"
+                >
                     <div>
                         <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-700 mb-3">
                             <h2 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                                 <span>⚠️</span> Low Stock Watchlist
                             </h2>
                             <Link
+                                v-if="can('products.view')"
                                 :href="route('admin.products.index')"
                                 class="text-[11px] font-semibold text-primary hover:underline"
                             >
@@ -689,7 +725,7 @@ const maxChartRevenue = computed(() => {
                     </div>
 
                     <!-- Quick action at bottom of card -->
-                    <div class="pt-4 border-t border-gray-100 dark:border-gray-700 mt-4">
+                    <div v-if="can('products.edit')" class="pt-4 border-t border-gray-100 dark:border-gray-700 mt-4">
                         <Link
                             :href="route('admin.products.index')"
                             class="w-full py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 text-center block transition"
