@@ -17,22 +17,22 @@ class DatabaseSeeder extends Seeder
     {
         // Admin User
         User::firstOrCreate(
-        ['email' => 'admin@skynet.com'],
-        [
-            'name' => 'Admin User',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-            'role' => RoleEnums::Administrator->value,
-            'status' => StatusEnums::Enable->value,
-        ]
+            ['email' => 'superadmin@gmail.com'],
+            [
+                'name' => 'Admin User',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'role' => RoleEnums::SuperAdministrator->value,
+                'status' => StatusEnums::Enable->value,
+            ]
         );
 
         // Default Categories
         $categories = ['Computers & Accessories', 'Gaming & Accessories', 'Cameras & Accessories'];
         foreach ($categories as $category) {
             Category::firstOrCreate(
-            ['slug' => Str::slug($category)],
-            ['name' => $category, 'description' => "Default $category category"]
+                ['slug' => Str::slug($category)],
+                ['name' => $category, 'description' => "Default $category category"]
             );
         }
 
@@ -154,20 +154,20 @@ class DatabaseSeeder extends Seeder
         \App\Models\Coupon::firstOrCreate(
             ['code' => 'WELCOME10'],
             [
-                'type'             => 'percent',
-                'value'            => 10,
+                'type' => 'percent',
+                'value' => 10,
                 'min_order_amount' => 5000,
-                'is_active'        => true,
+                'is_active' => true,
             ]
         );
 
         \App\Models\Coupon::firstOrCreate(
             ['code' => 'FLAT2000'],
             [
-                'type'             => 'fixed',
-                'value'            => 2000,
+                'type' => 'fixed',
+                'value' => 2000,
                 'min_order_amount' => 20000,
-                'is_active'        => true,
+                'is_active' => true,
             ]
         );
     }

@@ -172,8 +172,8 @@ onUnmounted(() => {
         <PromoPopupModal :settings="$page.props.store_settings" />
 
         <!-- Dynamic Hero Slider -->
-        <div v-if="$page.props.store_settings.home_slider_enabled !== '0' && sliders && sliders.length > 0" class="container mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-8">
-            <section class="relative bg-gray-900 border-none overflow-hidden h-[200px] md:h-[300px] lg:h-[450px] rounded-2xl md:rounded-[3rem] shadow-2xl">
+        <div v-if="$page.props.store_settings.home_slider_enabled !== '0' && sliders && sliders.length > 0" class="container mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 md:py-8">
+            <section class="relative bg-gray-900 border-none overflow-hidden w-full aspect-[1920/700] rounded-xl sm:rounded-2xl md:rounded-3xl shadow-2xl">
                 <div v-for="(slider, index) in sliders" :key="slider.id"
                     class="absolute inset-0 transition-opacity duration-1000 ease-in-out"
                     :class="index === currentSlide ? 'opacity-100 z-10' : 'opacity-0 z-0'" >
@@ -184,15 +184,15 @@ onUnmounted(() => {
                         <div v-if="slider.title || slider.subtitle" class="absolute inset-0 bg-gradient-to-r from-gray-900/80 via-gray-900/40 to-transparent"></div>
                     </div>
                     <!-- Content -->
-                    <div v-if="slider.title || slider.subtitle || slider.button_text" class="relative z-20 container mx-auto px-10 h-full flex flex-col justify-center">
+                    <div v-if="slider.title || slider.subtitle || slider.button_text" class="relative z-20 container mx-auto px-6 sm:px-10 h-full flex flex-col justify-center">
                         <div class="max-w-2xl transform transition-transform duration-1000" :class="index === currentSlide ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'">
-                            <h2 v-if="slider.title" class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-white leading-tight mb-2 md:mb-3 drop-shadow-lg">
+                            <h2 v-if="slider.title" class="text-lg sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-white leading-tight mb-1 sm:mb-2 md:mb-3 drop-shadow-lg">
                                 {{ slider.title }}
                             </h2>
-                            <p v-if="slider.subtitle" class="text-sm md:text-lg font-medium text-gray-100 mb-4 md:mb-6 drop-shadow-md max-w-xl">
+                            <p v-if="slider.subtitle" class="text-xs sm:text-sm md:text-lg font-medium text-gray-100 mb-2 sm:mb-4 md:mb-6 drop-shadow-md max-w-xl line-clamp-2 sm:line-clamp-none">
                                 {{ slider.subtitle }}
                             </p>
-                            <Link v-if="slider.button_text && slider.button_link" :href="slider.button_link" class="inline-block bg-primary hover:opacity-90 text-white font-bold py-2 px-6 sm:py-3 sm:px-8 md:py-4 md:px-10 text-sm sm:text-base rounded-full shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                            <Link v-if="slider.button_text && slider.button_link" :href="slider.button_link" class="inline-block bg-primary hover:opacity-90 text-white font-bold py-1.5 px-4 sm:py-2.5 sm:px-7 md:py-3.5 md:px-10 text-xs sm:text-sm md:text-base rounded-full shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
                                 {{ slider.button_text }} &rarr;
                             </Link>
                         </div>
@@ -200,18 +200,18 @@ onUnmounted(() => {
                 </div>
 
                 <!-- Slider Controls -->
-                <button v-if="sliders.length > 1" @click="prevSlide" class="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 z-30 w-8 h-8 md:w-12 md:h-12 flex items-center justify-center rounded-full bg-black/20 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all">
-                    <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                <button v-if="sliders.length > 1" @click="prevSlide" class="absolute left-2 md:left-5 top-1/2 -translate-y-1/2 z-30 w-7 h-7 sm:w-9 sm:h-9 md:w-11 md:h-11 flex items-center justify-center rounded-full bg-black/25 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 </button>
-                <button v-if="sliders.length > 1" @click="nextSlide" class="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 z-30 w-8 h-8 md:w-12 md:h-12 flex items-center justify-center rounded-full bg-black/20 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all">
-                    <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                <button v-if="sliders.length > 1" @click="nextSlide" class="absolute right-2 md:right-5 top-1/2 -translate-y-1/2 z-30 w-7 h-7 sm:w-9 sm:h-9 md:w-11 md:h-11 flex items-center justify-center rounded-full bg-black/25 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </button>
 
                 <!-- Dots -->
-                <div v-if="sliders.length > 1" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex gap-2">
+                <div v-if="sliders.length > 1" class="absolute bottom-2 sm:bottom-3.5 md:bottom-5 left-1/2 -translate-x-1/2 z-30 flex gap-1.5 sm:gap-2">
                     <button v-for="(_, index) in sliders" :key="'dot-'+index" @click="goToSlide(index)"
-                        class="h-2 md:h-3 rounded-full transition-all duration-300 shadow-lg border border-white/30"
-                        :class="index === currentSlide ? 'bg-white w-8 md:w-12' : 'bg-white/40 hover:bg-white/70 w-2 md:w-3'">
+                        class="h-1.5 sm:h-2 md:h-2.5 rounded-full transition-all duration-300 shadow-lg border border-white/30 cursor-pointer"
+                        :class="index === currentSlide ? 'bg-white w-5 sm:w-8 md:w-12' : 'bg-white/40 hover:bg-white/70 w-1.5 sm:w-2 md:w-2.5'">
                     </button>
                 </div>
             </section>
