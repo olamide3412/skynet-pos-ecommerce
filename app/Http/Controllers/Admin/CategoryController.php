@@ -38,9 +38,9 @@ class CategoryController extends Controller
             });
         }
 
-        $categories = $query->orderBy('menu_position')
-            ->orderBy('name')
-            ->paginate(50)
+        $categories = $query->orderBy('menu_position', 'asc')
+            ->orderBy('name', 'asc')
+            ->paginate(200)
             ->withQueryString();
 
         return Inertia::render('Admin/Categories/Index', [
@@ -49,7 +49,10 @@ class CategoryController extends Controller
                 'search' => $search,
             ],
             'attributes'        => Attribute::orderBy('name')->get(['id', 'name', 'type']),
-            'parent_categories' => Category::whereNull('parent_id')->orderBy('menu_position', 'asc')->get(['id', 'name', 'menu_position']),
+            'parent_categories' => Category::whereNull('parent_id')
+                ->orderBy('menu_position', 'asc')
+                ->orderBy('name', 'asc')
+                ->get(['id', 'name', 'menu_position']),
         ]);
     }
 
@@ -79,7 +82,7 @@ class CategoryController extends Controller
         // ensure slug is sanitized if any spaces slipped in
         $validated['slug'] = Str::slug($validated['slug']);
         $validated['visible_in_menu'] = $validated['visible_in_menu'] ?? true;
-        $validated['menu_position']   = $validated['menu_position'] ?? 0;
+        $validated['menu_position']   = (int) ($validated['menu_position'] ?? 0);
         $validated['parent_id']       = $validated['parent_id'] ?? null;
 
         if ($request->hasFile('image')) {
@@ -127,7 +130,7 @@ class CategoryController extends Controller
         $validated['slug'] = Str::slug($validated['slug']);
         $validated['parent_id'] = $validated['parent_id'] ?? null;
         $validated['visible_in_menu'] = $validated['visible_in_menu'] ?? true;
-        $validated['menu_position']   = $validated['menu_position'] ?? 0;
+        $validated['menu_position']   = (int) ($validated['menu_position'] ?? 0);
 
         if ($request->hasFile('image')) {
             if ($category->image) {

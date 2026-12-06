@@ -71,8 +71,14 @@ const filteredCategories = computed(() => {
     });
 });
 
-const parentRows = computed(() => filteredCategories.value.filter(c => !c.parent_id));
-const subRows    = computed(() => filteredCategories.value.filter(c =>  c.parent_id));
+const sortByMenuPosition = (a, b) => {
+    const posDiff = Number(a.menu_position ?? 0) - Number(b.menu_position ?? 0);
+    if (posDiff !== 0) return posDiff;
+    return (a.name || '').localeCompare(b.name || '');
+};
+
+const parentRows = computed(() => filteredCategories.value.filter(c => !c.parent_id).sort(sortByMenuPosition));
+const subRows    = computed(() => filteredCategories.value.filter(c =>  c.parent_id).sort(sortByMenuPosition));
 
 // ── Form state ─────────────────────────────────────────────────
 const isEditing             = ref(false);
@@ -96,10 +102,17 @@ const form = useForm({
 });
 
 const save = () => {
+    const parsedPos = parseInt(form.menu_position, 10);
+    form.menu_position = Number.isNaN(parsedPos) || parsedPos < 0 ? 0 : parsedPos;
+
     const opts = {
         preserveScroll: true,
         onSuccess: () => {
             cancelForm();
+        },
+        onError: (errors) => {
+            const firstErr = Object.values(errors || {})[0];
+            toast.error(firstErr ? `Could not save category: ${firstErr}` : 'Please check the form for errors.');
         },
     };
     if (isEditing.value) {
@@ -138,8 +151,8 @@ const editMode = (category) => {
     form.compress_images = true;
     form.remove_image = false;
     imagePreview.value= category.image ? '/storage/' + category.image : null;
-    form.visible_in_menu = category.visible_in_menu;
-    form.menu_position   = category.menu_position;
+    form.visible_in_menu = Boolean(category.visible_in_menu);
+    form.menu_position   = Number(category.menu_position ?? 0);
     form.attribute_ids   = category.attributes?.map(a => a.id) ?? [];
     if (categoryImageInputRef.value) {
         categoryImageInputRef.value.value = '';
@@ -762,6 +775,7 @@ const toggleVisibility = (cat) => {
                                 placeholder="0 = first"
                                 class="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 px-3 py-1.5 text-xs focus:ring-2 focus:ring-primary shadow-xs"
                             />
+                            <p v-if="form.errors.menu_position" class="text-red-500 text-xs mt-1">{{ form.errors.menu_position }}</p>
                             <p class="text-[10px] text-gray-400 mt-1">Lower numbers display first (e.g. 0, 1, 2)</p>
                         </div>
                     </div>

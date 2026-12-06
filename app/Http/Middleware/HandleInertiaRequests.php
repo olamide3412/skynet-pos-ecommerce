@@ -83,8 +83,10 @@ class HandleInertiaRequests extends Middleware
                     'children' => fn($q) => $q
                         ->where('visible_in_menu', true)
                         ->orderBy('menu_position', 'asc')
+                        ->orderBy('name', 'asc')
                 ])
                 ->orderBy('menu_position', 'asc')
+                ->orderBy('name', 'asc')
                 ->get(),
         ];
     }

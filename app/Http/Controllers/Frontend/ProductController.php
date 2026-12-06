@@ -140,9 +140,10 @@ class ProductController extends Controller
 
         // Build categories with parent/child grouping for the sidebar filter
         $categories = Category::whereNull('parent_id')
-            ->with(['children' => fn($q) => $q->orderBy('name')])
-            ->orderBy('name')
-            ->get(['id','name','slug','parent_id']);
+            ->with(['children' => fn($q) => $q->orderBy('menu_position', 'asc')->orderBy('name', 'asc')])
+            ->orderBy('menu_position', 'asc')
+            ->orderBy('name', 'asc')
+            ->get(['id','name','slug','parent_id','menu_position']);
 
         // Active brands with active product counts for sidebar filter
         $brands = Brand::active()
